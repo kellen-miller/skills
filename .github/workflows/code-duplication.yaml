@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Rust duplication
-        uses: kellen-miller/ci/.github/actions/code-duplication@135334835c63fd2d95e7303c1eda232f3ebea570 # main
+        uses: kellen-miller/ci/.github/actions/code-duplication@c881357c2502f3bcd9abf1e4c4bc3f4cf4460989 # v2.1.3
         with:
           # renovate: datasource=crate depName=jscpd versioning=semver
           version: '5.4.3'

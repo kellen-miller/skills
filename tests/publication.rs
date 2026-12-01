@@ -185,11 +185,13 @@ fn rust_tooling_replaces_python_and_go_tooling() {
 #[test]
 fn ci_is_pr_only_and_uses_shared_rust_and_duplication_checks() {
     let mut actions = Vec::new();
+    let mut raw_workflows = String::new();
     for path in [
         ".github/workflows/ci.yml",
         ".github/workflows/code-duplication.yaml",
     ] {
         let content = fs::read_to_string(root().join(path)).unwrap();
+        raw_workflows.push_str(&content);
         let workflow: Value = serde_yaml_ng::from_str(&content).unwrap();
         let triggers = workflow["on"].as_mapping().unwrap();
         assert!(triggers.contains_key(Value::String("pull_request".into())));
@@ -215,6 +217,13 @@ fn ci_is_pr_only_and_uses_shared_rust_and_duplication_checks() {
                 .is_some_and(|reference| reference.len() == 40
                     && reference.chars().all(|c| c.is_ascii_hexdigit()))),
             "missing immutable shared action: {name}"
+        );
+        assert!(
+            raw_workflows
+                .lines()
+                .filter(|line| line.contains(&prefix))
+                .all(|line| line.contains(" # v")),
+            "shared action pin must carry a release tag comment: {name}"
         );
     }
 }
