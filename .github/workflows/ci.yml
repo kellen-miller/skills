@@ -34,7 +34,7 @@ jobs:
             exit "$status"
           fi
       - name: Check Rust workspace
-        uses: kellen-miller/ci/.github/actions/rust-check@1da6d939258d8afc9aa2021f9b20a61fc76c3468 # main
+        uses: kellen-miller/ci/.github/actions/rust-check@82e201f2adc476bd0538b5ddeac19d3f74fba284 # main
       - name: Check standalone dispatcher
         shell: bash
         run: |
