@@ -374,7 +374,7 @@ cpd --config .jscpd.json --no-tips --no-colors
 
 Install the Rust duplication tool with `cargo install jscpd --version 5.4.3 --locked`.
 CI uses the shared `rust-check` and `code-duplication` actions pinned to the
-reviewed commit from [CI PR #20](https://github.com/kellen-miller/ci/pull/20).
+`kellen-miller/ci` release commit (`@<sha> # vX.Y.Z`), which Renovate updates.
 All maintained executable code and tests in this repository use Rust; downloaded
 upstream skill content retains its original implementation languages.
 
