@@ -8,7 +8,7 @@ fn dependency() -> Value {
     json!({"id":"example", "url":"https://github.com/example/example.git", "selection":{"mode":"explicit", "include":[{"source":"skills/alpha", "destination":"alpha"}]}})
 }
 
-fn fixture(dependencies: Value, overlay: Option<Value>) -> Result<TempDir> {
+fn fixture(dependencies: &Value, overlay: Option<Value>) -> Result<TempDir> {
     let root = tempfile::tempdir()?;
     fs::write(
         root.path().join("deps.yaml"),
@@ -39,7 +39,7 @@ fn reject_invalid_dependency_field(pointer: &str, value: Value, expected: &str) 
         .as_object_mut()
         .ok_or_else(|| anyhow::anyhow!("JSON pointer parent is not an object: {parent_pointer}"))?
         .insert(key.into(), value);
-    let root = fixture(json!([dep]), None)?;
+    let root = fixture(&json!([dep]), None)?;
     fs::create_dir(root.path().join("_managed"))?;
     let marker = root.path().join("_managed/keep.txt");
     fs::write(&marker, "unchanged")?;
@@ -65,7 +65,7 @@ fn load_modes_defaults_and_authored_roots() -> Result<()> {
     explicit["sparse"] = Value::Null;
     explicit["router"] = Value::Null;
     let discovery = json!({"id":"discover", "url":"https://github.com/example/discover.git", "sparse":["skills"], "selection":{"mode":"discovery", "root":"skills", "exclude":["skip"]}});
-    let root = fixture(json!([explicit, discovery]), None)?;
+    let root = fixture(&json!([explicit, discovery]), None)?;
     for name in ["z-authored", "a-authored", "_managed"] {
         fs::create_dir(root.path().join(name)).unwrap();
         fs::write(root.path().join(name).join("SKILL.md"), "---\n").unwrap();
@@ -165,7 +165,7 @@ fn rejects_invalid_dependency_fields_without_mutating_managed_output() -> Result
     for field in ["id", "url", "selection"] {
         let mut dep = dependency();
         dep.as_object_mut().unwrap().remove(field);
-        let root = fixture(json!([dep]), None)?;
+        let root = fixture(&json!([dep]), None)?;
         assert!(
             load_manifest(root.path())
                 .unwrap_err()
@@ -194,7 +194,7 @@ fn rejects_unsafe_paths_and_names() -> Result<()> {
     ] {
         let mut dep = dependency();
         dep["selection"]["include"][0]["source"] = source.clone();
-        let root = fixture(json!([dep]), None)?;
+        let root = fixture(&json!([dep]), None)?;
         assert!(
             load_manifest(root.path()).is_err(),
             "accepted source {source}"
@@ -222,7 +222,7 @@ fn rejects_unsafe_paths_and_names() -> Result<()> {
                 dep["selection"]["include"][0]["destination"] = name.clone();
             }
 
-            let root = fixture(json!([dep]), None)?;
+            let root = fixture(&json!([dep]), None)?;
             assert!(
                 load_manifest(root.path()).is_err(),
                 "accepted {field}: {name}"
@@ -273,7 +273,7 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
         dep.as_object_mut()
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
-        let root = fixture(json!([dep]), None)?;
+        let root = fixture(&json!([dep]), None)?;
         assert!(
             load_manifest(root.path())
                 .unwrap_err()
@@ -286,7 +286,7 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
     dep["selection"] = json!({"mode":"discovery","root":"."});
     dep["claude"] = json!(false);
     dep["router"] = json!({"name":"vendor","description":"Use for  vendor\n work."});
-    let root = fixture(json!([dep]), None)?;
+    let root = fixture(&json!([dep]), None)?;
     let manifest = load_manifest(root.path()).unwrap();
     assert_eq!(
         manifest.dependencies[0]
@@ -312,7 +312,7 @@ fn overlay_add_extend_remove_and_local_transports() -> Result<()> {
         second["id"] = json!("removed");
         let local = json!({"id":"local", "url":url, "selection":{"mode":"explicit","include":[{"source":".","destination":"local"}]}});
         let overlay = json!({"version":1, "add":[local], "remove":["removed","removed"], "extend":[{"id":"example","include":[{"source":"skills/beta","destination":"beta"}]}]});
-        let root = fixture(json!([dependency(), second]), Some(overlay))?;
+        let root = fixture(&json!([dependency(), second]), Some(overlay))?;
         let manifest = load_manifest(root.path()).unwrap();
         assert_eq!(manifest.dependencies.len(), 2);
         assert_eq!(manifest.dependencies[1].id, "local");
@@ -373,7 +373,7 @@ fn overlay_and_destination_validation() -> Result<()> {
             "safe directory name",
         ),
     ] {
-        let root = fixture(json!([dependency()]), Some(overlay))?;
+        let root = fixture(&json!([dependency()]), Some(overlay))?;
         assert!(
             load_manifest(root.path())
                 .unwrap_err()
@@ -383,7 +383,7 @@ fn overlay_and_destination_validation() -> Result<()> {
         );
     }
 
-    let root = fixture(json!([dependency(), dependency()]), None)?;
+    let root = fixture(&json!([dependency(), dependency()]), None)?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()
@@ -392,14 +392,14 @@ fn overlay_and_destination_validation() -> Result<()> {
     );
     let mut second = dependency();
     second["id"] = json!("second");
-    let root = fixture(json!([dependency(), second]), None)?;
+    let root = fixture(&json!([dependency(), second]), None)?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()
             .to_string()
             .contains("duplicate destination")
     );
-    let root = fixture(json!([dependency()]), None)?;
+    let root = fixture(&json!([dependency()]), None)?;
     fs::create_dir(root.path().join("alpha")).unwrap();
     fs::write(root.path().join("alpha/SKILL.md"), "authored").unwrap();
     assert!(
@@ -521,7 +521,7 @@ fn overlay_cannot_extend_discovery_escape_sparse_or_reuse_routed_destination() -
     let extension = json!({"version":1,"extend":[{"id":"example","include":[{"source":"skills/beta","destination":"beta"}]}]});
     let mut discovery = dependency();
     discovery["selection"] = json!({"mode":"discovery","root":"."});
-    let root = fixture(json!([discovery]), Some(extension.clone()))?;
+    let root = fixture(&json!([discovery]), Some(extension.clone()))?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()
@@ -530,7 +530,7 @@ fn overlay_cannot_extend_discovery_escape_sparse_or_reuse_routed_destination() -
     );
     let mut sparse = dependency();
     sparse["sparse"] = json!(["skills/alpha"]);
-    let root = fixture(json!([sparse]), Some(extension))?;
+    let root = fixture(&json!([sparse]), Some(extension))?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()
@@ -540,14 +540,14 @@ fn overlay_cannot_extend_discovery_escape_sparse_or_reuse_routed_destination() -
     let mut routed = dependency();
     routed["router"] = json!({"name":"vendor","description":"Vendor"});
     let extension = json!({"version":1,"extend":[{"id":"example","include":[{"source":"skills/beta","destination":"alpha"}]}]});
-    let root = fixture(json!([routed.clone()]), Some(extension))?;
+    let root = fixture(&json!([routed.clone()]), Some(extension))?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()
             .to_string()
             .contains("duplicate destination")
     );
-    let root = fixture(json!([routed]), None)?;
+    let root = fixture(&json!([routed]), None)?;
     fs::create_dir(root.path().join("vendor")).unwrap();
     fs::write(root.path().join("vendor/SKILL.md"), "authored").unwrap();
     assert!(
@@ -565,7 +565,7 @@ fn overlay_cannot_remove_added_dependency_or_accept_file_url() -> Result<()> {
     let mut local = dependency();
     local["id"] = json!("local");
     let root = fixture(
-        json!([]),
+        &json!([]),
         Some(json!({"version":1,"add":[local.clone()],"remove":["local"]})),
     )?;
     assert!(
@@ -575,7 +575,7 @@ fn overlay_cannot_remove_added_dependency_or_accept_file_url() -> Result<()> {
             .contains("unknown base dependency")
     );
     local["url"] = json!("file:///tmp/local");
-    let root = fixture(json!([]), Some(json!({"version":1,"add":[local]})))?;
+    let root = fixture(&json!([]), Some(json!({"version":1,"add":[local]})))?;
     assert!(
         load_manifest(root.path())
             .unwrap_err()

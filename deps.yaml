@@ -653,8 +653,6 @@ dependencies:
           destination: querying-aws-s3
         - source: skills/specialized-skills/system-table-skills/querying-aws-sagemaker-catalog
           destination: querying-aws-sagemaker-catalog
-        - source: skills/specialized-skills/web-and-mobile-development/aws-amplify
-          destination: aws-amplify
   - id: azure-skills
     url: https://github.com/microsoft/azure-skills.git
     sparse:
