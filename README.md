@@ -152,6 +152,13 @@ add:      # a new dependency; private HTTPS and SSH repositories are allowed
     selection:
       mode: discovery
       root: skills
+  - id: rex       # a local directory instead of a repository
+    path: ~/.config/rex/skills
+    selection:
+      mode: explicit
+      include:
+        - source: rex
+          destination: rex
 extend:   # more skills from an explicit dependency in deps.yaml
   - id: terraform-skill
     include:
@@ -160,6 +167,11 @@ extend:   # more skills from an explicit dependency in deps.yaml
 remove:   # dependencies from deps.yaml to skip
   - googleworkspace-cli
 ```
+
+A `path` entry reads a local directory in place, for skills a tool generates
+on the machine with no Git repository behind them. The path must be absolute or
+start with `~/`. It cannot set `ref` or `sparse`, and `deps.yaml` cannot use it.
+Edits to the selected folders are picked up on the next sync.
 
 ## Claude Code
 

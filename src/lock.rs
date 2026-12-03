@@ -12,6 +12,8 @@ use std::{
 pub(crate) struct ResolvedDependency {
     pub id: String,
     pub url: String,
+    #[serde(skip_serializing_if = "String::is_empty", default)]
+    pub path: String,
     #[serde(rename = "ref")]
     pub reference: String,
     pub commit: String,

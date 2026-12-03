@@ -98,7 +98,20 @@ fn acquire_dependency_worker(
         let Some(dependency) = dependencies.get(index) else {
             break;
         };
-        let result = acquire_dependency(dependency, cache);
+        let result = if dependency.path.is_empty() {
+            acquire_dependency(dependency, cache)
+        } else {
+            // Local sources are read in place; there is nothing to fetch or cache.
+            fs::canonicalize(&dependency.path)
+                .ok()
+                .filter(|path| path.is_dir())
+                .with_context(|| {
+                    format!(
+                        "{} path is not a directory: {}",
+                        dependency.id, dependency.path
+                    )
+                })
+        };
         *results[index]
             .lock()
             .map_err(|_| anyhow!("acquisition result lock poisoned"))? = Some(result);
@@ -215,6 +228,26 @@ fn prepare_dependency(
         paths = vec![".".to_owned()];
     }
 
+    if !dependency.path.is_empty() {
+        let trees = paths
+            .iter()
+            .map(|path| tree_fingerprint(&clone.join(path)))
+            .collect::<Result<Vec<_>>>()?;
+        return Ok(PreparedDependency {
+            selected,
+            router,
+            input: DependencyInput {
+                config: dependency.clone(),
+                trees,
+            },
+            resolved: ResolvedDependency {
+                id: dependency.id.clone(),
+                path: dependency.path.clone(),
+                ..ResolvedDependency::default()
+            },
+        });
+    }
+
     let mut args = vec!["rev-parse".to_owned(), "HEAD".to_owned()];
     args.extend(paths.iter().map(|path| {
         if path == "." {
@@ -244,6 +277,7 @@ fn prepare_dependency(
             url: dependency.url.clone(),
             reference,
             commit: revisions[0].clone(),
+            ..ResolvedDependency::default()
         },
     })
 }
