@@ -636,6 +636,53 @@ fn root_and_shared_cache_locks_exclude_cli_processes() -> Result<()> {
 }
 
 #[test]
+fn local_path_dependency_syncs_in_place_and_tracks_edits() -> Result<()> {
+    let f = Fixture::new()?;
+    let local = f.root.parent().unwrap().join("local-skills");
+    write(local.join("rex/SKILL.md"), "---\nname: rex\n---\nfirst\n")?;
+    write(
+        f.root.join("deps.local.yaml"),
+        serde_json::to_string(&json!({"version": 1, "add": [{
+            "id": "local", "path": local, "claude": true,
+            "selection": {"mode": "explicit", "include": [{"source": "rex", "destination": "rex"}]}
+        }]}))?,
+    )?;
+    let output = f.sync()?;
+    assert!(output.contains("ADD rex"), "{output}");
+    let installed = f.root.join("_managed/rex/SKILL.md");
+    assert!(fs::read_to_string(&installed)?.contains("first"));
+    let record = f.lock()?;
+    assert_eq!(
+        record["dependencies"][1]["path"],
+        local.to_string_lossy().as_ref()
+    );
+    assert!(
+        record["dependencies"][1]
+            .get("commit")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .is_empty()
+    );
+
+    let output = f.sync()?;
+    assert!(!output.contains("UPDATE"), "{output}");
+
+    write(local.join("rex/SKILL.md"), "---\nname: rex\n---\nsecond\n")?;
+    let output = f.sync()?;
+    assert!(output.contains("UPDATE rex"), "{output}");
+    assert!(fs::read_to_string(&installed)?.contains("second"));
+
+    fs::remove_dir_all(&local)?;
+    let output = f.run("sync", &[])?;
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("path is not a directory"));
+    assert!(fs::read_to_string(&installed)?.contains("second"));
+
+    Ok(())
+}
+
+#[test]
 fn claude_preserves_unchanged_files_lock_and_unowned_entries() -> Result<()> {
     let f = Fixture::new()?;
     f.sync()?;

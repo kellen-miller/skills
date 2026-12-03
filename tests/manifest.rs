@@ -162,16 +162,16 @@ fn rejects_invalid_dependency_fields_without_mutating_managed_output() -> Result
         reject_invalid_dependency_field(pointer, value, expected)?;
     }
 
-    for field in ["id", "url", "selection"] {
+    for (field, expected) in [
+        ("id", "missing keys"),
+        ("url", "exactly one of url or path"),
+        ("selection", "missing keys"),
+    ] {
         let mut dep = dependency();
         dep.as_object_mut().unwrap().remove(field);
         let root = fixture(&json!([dep]), None)?;
-        assert!(
-            load_manifest(root.path())
-                .unwrap_err()
-                .to_string()
-                .contains("missing keys")
-        );
+        let error = load_manifest(root.path()).unwrap_err().to_string();
+        assert!(error.contains(expected), "{field}: {error}");
     }
 
     Ok(())
@@ -582,6 +582,65 @@ fn overlay_cannot_remove_added_dependency_or_accept_file_url() -> Result<()> {
             .to_string()
             .contains("HTTPS or SSH")
     );
+
+    Ok(())
+}
+
+#[test]
+fn overlay_accepts_local_path_and_expands_home() -> Result<()> {
+    let home = std::env::home_dir().unwrap();
+    for (path, resolved) in [
+        (
+            "/opt/local-skills".to_owned(),
+            "/opt/local-skills".to_owned(),
+        ),
+        (
+            "~/local-skills".to_owned(),
+            home.join("local-skills").to_string_lossy().into_owned(),
+        ),
+    ] {
+        let local = json!({"id":"local", "path":path, "selection":{"mode":"explicit","include":[{"source":"rex","destination":"rex"}]}});
+        let root = fixture(&json!([]), Some(json!({"version":1,"add":[local]})))?;
+        let manifest = load_manifest(root.path())?;
+        assert_eq!(manifest.dependencies[0].path, resolved);
+        assert!(manifest.dependencies[0].url.is_empty());
+    }
+
+    Ok(())
+}
+
+#[test]
+fn local_path_rejects_base_manifest_git_fields_and_relative_paths() -> Result<()> {
+    let selection = json!({"mode":"explicit","include":[{"source":".","destination":"local"}]});
+    let mut base = json!({"id":"local", "path":"/opt/local", "selection":selection});
+    let root = fixture(&json!([base.clone()]), None)?;
+    let error = load_manifest(root.path()).unwrap_err().to_string();
+    assert!(error.contains("only allowed in deps.local.yaml"), "{error}");
+
+    base["url"] = json!("git@example.test:local.git");
+    for (dependency, expected) in [
+        (base, "exactly one of url or path"),
+        (
+            json!({"id":"local", "path":"/opt/local", "ref":"main", "selection":selection}),
+            "cannot be combined with ref or sparse",
+        ),
+        (
+            json!({"id":"local", "path":"/opt/local", "sparse":["skills"], "selection":selection}),
+            "cannot be combined with ref or sparse",
+        ),
+        (
+            json!({"id":"local", "path":"relative/dir", "selection":selection}),
+            "absolute or start with ~/",
+        ),
+        (
+            json!({"id":"local", "path":"", "selection":selection}),
+            "non-empty string",
+        ),
+    ] {
+        let root = fixture(&json!([]), Some(json!({"version":1,"add":[dependency]})))?;
+        let error = load_manifest(root.path()).unwrap_err().to_string();
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
 
     Ok(())
 }

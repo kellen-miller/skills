@@ -2,8 +2,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping as YamlMapping, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::{env, fs};
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -17,6 +17,8 @@ pub struct Manifest {
 pub struct Dependency {
     pub id: String,
     pub url: String,
+    #[serde(skip_serializing_if = "String::is_empty", default)]
+    pub path: String,
     #[serde(rename = "ref")]
     pub reference: String,
     pub sparse: Vec<String>,
@@ -433,35 +435,68 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
         &[
             "id",
             "url",
+            "path",
             "ref",
             "sparse",
             "selection",
             "claude",
             "router",
         ],
-        &["id", "url", "selection"],
+        &["id", "selection"],
     )?;
     let mut dependency = Dependency {
         id: normalized_name(&item["id"], &format!("{context}.id"))?,
-        url: item["url"]
-            .as_str()
-            .with_context(|| format!("{context}.url must be a string"))?
-            .to_owned(),
         claude: true,
         ..Dependency::default()
     };
-    if base {
-        ensure!(
-            dependency.url.starts_with("https://github.com/") && dependency.url.ends_with(".git"),
-            "{context}.url must be an HTTPS GitHub URL"
-        );
-    } else {
-        ensure!(
-            ["https://", "ssh://", "git@"]
-                .iter()
-                .any(|prefix| dependency.url.starts_with(prefix)),
-            "{context}.url must use HTTPS or SSH"
-        );
+    match (item.get("url"), item.get("path")) {
+        (Some(url), None) => {
+            dependency.url = url
+                .as_str()
+                .with_context(|| format!("{context}.url must be a string"))?
+                .to_owned();
+            if base {
+                ensure!(
+                    dependency.url.starts_with("https://github.com/")
+                        && dependency.url.ends_with(".git"),
+                    "{context}.url must be an HTTPS GitHub URL"
+                );
+            } else {
+                ensure!(
+                    ["https://", "ssh://", "git@"]
+                        .iter()
+                        .any(|prefix| dependency.url.starts_with(prefix)),
+                    "{context}.url must use HTTPS or SSH"
+                );
+            }
+        }
+        (None, Some(path)) => {
+            // A local directory is machine-specific, so only the ignored overlay may name one.
+            ensure!(!base, "{context}.path is only allowed in deps.local.yaml");
+            ensure!(
+                !item.contains_key("ref") && !item.contains_key("sparse"),
+                "{context}.path cannot be combined with ref or sparse"
+            );
+            let path = path
+                .as_str()
+                .filter(|path| !path.is_empty() && !path.contains('\0'))
+                .with_context(|| format!("{context}.path must be a non-empty string"))?;
+            let path = match path.strip_prefix("~/") {
+                Some(relative) => env::home_dir()
+                    .context("cannot determine home directory")?
+                    .join(relative),
+                None => PathBuf::from(path),
+            };
+            ensure!(
+                path.is_absolute(),
+                "{context}.path must be absolute or start with ~/"
+            );
+            dependency.path = path
+                .to_str()
+                .with_context(|| format!("{context}.path must be UTF-8"))?
+                .to_owned();
+        }
+        _ => bail!("{context} must set exactly one of url or path"),
     }
 
     if let Some(reference) = item.get("ref").filter(|value| !value.is_null()) {
