@@ -589,11 +589,13 @@ fn overlay_cannot_remove_added_dependency_or_accept_file_url() -> Result<()> {
 #[test]
 fn overlay_accepts_local_path_and_expands_home() -> Result<()> {
     let home = std::env::home_dir().unwrap();
+    // Built from the temp dir so the path is absolute on every platform.
+    let absolute = std::env::temp_dir()
+        .join("local-skills")
+        .to_string_lossy()
+        .into_owned();
     for (path, resolved) in [
-        (
-            "/opt/local-skills".to_owned(),
-            "/opt/local-skills".to_owned(),
-        ),
+        (absolute.clone(), absolute),
         (
             "~/local-skills".to_owned(),
             home.join("local-skills").to_string_lossy().into_owned(),
