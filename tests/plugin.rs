@@ -7,6 +7,10 @@ fn package_contains_tracked_skill_resources_and_refuses_existing_output() -> Res
     let root = checkout.path();
     fs::write(root.join("deps.yaml"), "version: 1\ndependencies: []\n")?;
     fs::write(root.join("LICENSE"), "MIT\n")?;
+    fs::write(
+        root.join("plugin.json"),
+        r#"{"name": "example-skills", "version": "0.1.0"}"#,
+    )?;
     fs::create_dir_all(root.join("example/scripts"))?;
     fs::write(
         root.join("example/SKILL.md"),
@@ -34,10 +38,10 @@ fn package_contains_tracked_skill_resources_and_refuses_existing_output() -> Res
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let plugin = root.join("dist/kellen-skills");
+    let plugin = root.join("dist/example-skills");
     let manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(plugin.join("plugin.json"))?)?;
-    assert_eq!(manifest["name"], "kellen-skills");
+    assert_eq!(manifest["name"], "example-skills");
     assert_eq!(
         fs::read_to_string(plugin.join("skills/example/scripts/run"))?,
         "bundled resource"

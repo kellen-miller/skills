@@ -1,261 +1,94 @@
----
-name: managing-agent-skills
-description: >-
-  Use when installing, synchronizing, extending, validating, or troubleshooting
-  the personal agent skills repository and its authored or managed dependencies.
----
+# Skills
 
-# Agent Skills
+An opinionated set of agent skills, and `skillctl`, the tool that installs them
+and keeps them current.
 
-This repository is the source of truth for the personal agent skills installed
-at `~/.agents/skills`. It contains two kinds of content:
+A skill is a folder with a `SKILL.md` that tells a coding agent how to do one
+kind of task. This repository holds two kinds:
 
-- authored skills maintained directly in this repository; and
-- external skills declared in a manifest and materialized by `skillctl`.
+- **Authored skills** are written here. Each is a folder at the repository root.
+- **Managed skills** come from other repositories. [`deps.yaml`](deps.yaml)
+  lists them, and `skillctl sync` downloads them into `_managed/`.
 
-The installation directory is intentionally a symlink to the checkout. That
-keeps authored files editable, managed dependencies reproducible, and every
-agent runtime on the machine pointed at the same skill tree.
+Everything follows the [Agent Skills](https://agentskills.io) format, so it
+works with Claude Code, Codex, and any other runtime that reads `SKILL.md`
+folders.
 
-`grill-plan-build` coordinates design, investigation, and task decomposition.
-Each root-level authored skill owns its instructions and supporting resources.
-`skillctl package-plugin` assembles those folders into an installable plugin
-under ignored `dist/kellen-skills/`; source skill folders stay at the root.
+## Quick start
 
-`dispatch-tickets` runs an approved graph through configurable CLI workers in
-isolated worktrees, retaining validation and recovery evidence.
-`explain-implementation` provides the visual explanation in the PR itself.
-
-## Use The Plugin Or A Single Skill
-
-Install the assembled plugin, or copy a root-level skill folder into
-`~/.agents/skills/<skill-name>`. Markdown-only skills need no build. The dispatcher
-folder includes its complete Cargo project, lockfile, pinned toolchain, license,
-tests, and macOS/Linux and Windows launchers:
+You need Git and [Rust](https://rustup.rs).
 
 ```sh
-/absolute/path/to/dispatch-tickets/scripts/run --help
-```
-
-The launcher compiles source locally on first use and checks freshness on later
-runs. Build artifacts live in the user cache; Cargo serializes concurrent builds.
-Windows uses `scripts/run.ps1`. Rust/Cargo and Git must be installed; first builds
-fetch locked Cargo dependencies. No prebuilt executables are downloaded.
-
-`grill-plan-build` coordinates sibling skills. Install supporting skills when
-available; its documented fallback handles missing capabilities directly. The
-assembled plugin includes authored skills only, not machine-local overlays or
-generated external dependencies. Maintainers use `skillctl sync` below to
-acquire `_managed/` skills. A plain source download contains authored skills,
-not those generated dependencies.
-
-## Assemble The Plugin
-
-```sh
-cargo run --locked --bin skillctl -- package-plugin
-```
-
-Output: `dist/kellen-skills/plugin.json` and `dist/kellen-skills/skills/`.
-Only tracked files inside authored skill folders are copied from the working
-tree, plus the root license. Stage new files first; untracked skill folders
-are omitted. Build artifacts, private manifests, and `_managed/` are excluded. Existing output is refused; move it
-before packaging again. Install that output folder using your host’s local
-plugin workflow. Packaging needs the repository; consuming a copied dispatcher
-skill does not. Hosts must provide local shell execution for Rust-backed skills.
-
-## Maintainer Requirements
-
-- macOS, Linux, or Windows (Windows: `dispatch-tickets` tracks worker trees with
-  Job Objects; create `%USERPROFILE%\.agents\skills` as a directory junction or
-  symlink to the checkout)
-- Git
-- Rust and Cargo (minimum version in `Cargo.toml`; the committed toolchain selects stable)
-- Network access to the Git repositories declared in `deps.yaml` and any
-  machine-local overlay
-
-## Maintainer Install
-
-Clone the repository, link the standard cross-runtime skill directory to it,
-and materialize the managed dependencies:
-
-```sh
-git clone https://github.com/kellen-miller/skills.git \
-  ~/development/github/kellen-miller/skills
-ln -s ~/development/github/kellen-miller/skills ~/.agents/skills
-cd ~/.agents/skills
+git clone https://github.com/kellen-miller/skills.git
+cd skills
 cargo install --path . --locked
 skillctl sync
 ```
 
-If `~/.agents/skills` already exists, inspect it before creating the symlink.
-Do not replace an existing directory until its authored content and local
-configuration have been preserved.
+`skillctl sync` downloads the managed skills, then copies every skill into
+`~/.claude/skills` for Claude Code.
 
-## Repository Layout
-
-| Path | Ownership | Purpose |
-| --- | --- | --- |
-| `<skill-name>/SKILL.md` | Authored | User-owned skills maintained and reviewed here |
-| `_managed/` | Generated | External skills materialized from the dependency manifests |
-| `deps.yaml` | Authored | Public, reproducible external dependency declarations |
-| `deps.local.yaml` | Machine-local | Ignored additions, extensions, and removals for one machine |
-| `src/` | Authored | Rust skill synchronization and maintainer command entry point |
-| `dispatch-tickets/` | Authored | Self-contained dispatcher skill, Rust source, tests, and launchers |
-| `templates/plugin.json` | Authored | Manifest embedded in assembled plugins |
-| `templates/` | Authored | Embedded lock JSON and router/index Markdown templates |
-| `Cargo.toml`, `Cargo.lock` | Authored/generated | Rust package and locked dependencies |
-| `tests/` | Authored | Publication and authored skill regression coverage |
-| `.jscpd.json` | Authored | Duplication policy for Rust source and tests |
-
-Never edit `_managed/` directly. It is disposable output owned by `skillctl`;
-the next successful synchronization repairs any local changes. Change `deps.yaml`,
-`deps.local.yaml`, or the upstream repository instead.
-
-## Synchronize Dependencies
-
-Preview a synchronization without changing the live managed tree:
+Codex and other runtimes read `~/.agents/skills`. Link the checkout there:
 
 ```sh
-skillctl sync --dry-run
+mkdir -p ~/.agents
+ln -s "$PWD" ~/.agents/skills
 ```
 
-Apply it after reviewing the reported additions, updates, and removals:
+Check first that `~/.agents/skills` does not already exist. On Windows, create
+`%USERPROFILE%\.agents\skills` as a junction or symlink to the checkout.
+
+To update later, run `git pull` and `skillctl sync` again. Reinstall with
+`cargo install` when `skillctl` itself has changed.
+
+## What's included
+
+Authored skills:
+
+| Skill | What it does |
+| --- | --- |
+| [`grill-plan-build`](grill-plan-build/SKILL.md) | Takes a complex change from design interview to plan, task graph, execution, review, and PR. |
+| [`dispatch-tickets`](dispatch-tickets/SKILL.md) | Runs an approved task graph with CLI agent workers in isolated Git worktrees. |
+| [`adversarial-review`](adversarial-review/SKILL.md) | Gets one independent, read-only critique of a plan or diff, from a different provider when possible. |
+| [`explain-implementation`](explain-implementation/SKILL.md) | Explains a finished change in its PR with a diagram, evidence, and merge risk. |
+| [`frontend-design`](frontend-design/SKILL.md) | Reviews and guides UI work: layout, states, accessibility, design-system fit. |
+
+Managed skills, as selected in `deps.yaml`:
+
+- Engineering workflow: [obra/superpowers](https://github.com/obra/superpowers),
+  [mattpocock/skills](https://github.com/mattpocock/skills), and
+  [grp06/useful-codex-skills](https://github.com/grp06/useful-codex-skills).
+- Single tools: Deburr, Terraform, OpenFGA, and unslop-ai-text.
+- Platforms, each installed as one router skill: AWS, Azure, Cloudflare,
+  Datadog, Google Workspace, Grafana, and Redpanda.
+
+## Commands
 
 ```sh
-skillctl sync
+skillctl sync --dry-run    # show what a sync would add, update, or remove
+skillctl sync              # update _managed/, then install into Claude Code
+skillctl install-claude    # only copy skills into ~/.claude/skills
+skillctl package-plugin    # bundle the authored skills as a plugin in dist/
 ```
 
-`skillctl` discovers the checkout from the current directory or its parents,
-then falls back to `~/.agents/skills`. Pass `--root PATH` after either command to
-select a checkout explicitly. Installed binaries include their output templates
-and do not depend on the build directory. Ensure Cargo's installation directory
-(usually `~/.cargo/bin`) is on `PATH`. The root Cargo install supplies only
-`skillctl`; use the dispatcher skill’s bundled launcher for dispatch.
+`skillctl` looks for `deps.yaml` in the current directory and its parents, then
+in `~/.agents/skills`. Pass `--root PATH` to use a different checkout.
 
-`skillctl` validates the complete manifest before acquisition. It rejects
-unsafe paths, duplicate dependency IDs, duplicate destinations, collisions
-with authored skills, illegal selection options, and sparse-checkout mappings
-that cannot contain their selected sources.
+`_managed/` is generated. Don't edit it: the next sync overwrites your changes.
+Edit `deps.yaml` or the upstream repository instead.
 
-Each managed skill's `SKILL.md` frontmatter `name` is rewritten to its
-destination directory name. Upstream collections often reuse generic names
-such as `testing` or `review`; destinations are unique, so the rewritten names
-are too, and runtimes that index by `name` see no collisions.
+## Choosing managed skills
 
-`skillctl` keeps disposable Git checkouts in `~/.cache/skillctl/`, or
-`$XDG_CACHE_HOME/skillctl/` when `XDG_CACHE_HOME` is an absolute path. It refreshes
-up to four dependencies concurrently, reusing downloaded Git objects. Every run
-checks upstream; a failed fetch never falls back to stale cached content.
+Each entry in `deps.yaml` names a GitHub repository and the skills to take
+from it.
 
-The ignored `.skillctl.lock` records each dependency's URL, requested ref, and
-exact resolved commit, together with selected Git subtree IDs, dependency
-settings, generator source, and a fingerprint of installed output. If the
-generation inputs and live output still match, generation and replacement are
-skipped.
-Upstream changes outside selected paths do not require regeneration. Sources
-with repository-local symlinks use the full repository tree ID because their
-targets may sit outside the selected paths.
-
-Changed inputs trigger validation and generation of a complete staging tree.
-If its contents differ, the whole `_managed/` tree is replaced using the existing
-rename-and-rollback procedure. Renames, removals, discovery changes, and router
-changes therefore remove obsolete output. Identical output stays in place even
-when inputs changed. Acquisition or validation failure leaves the live tree in
-place; an installation rename failure restores it.
-
-The same `.skillctl.lock` also serializes runs through an operating-system lock.
-The lock JSON, router entry points, and description indexes are rendered from
-embedded MiniJinja templates. JSON values are encoded with Serde before insertion.
-Metadata is written in place while that lock is held, preserving the file's
-inode and preventing concurrent runs from bypassing it. An empty, corrupt, or
-interrupted metadata write triggers regeneration on the next run. A shared
-cache lock also prevents different checkouts from modifying cached repositories
-during staging. A concurrent run fails immediately rather than interleaving changes.
-
-`sync` checks upstream and refreshes the recorded resolutions on every successful
-run, including when changes outside selected paths leave installed output
-unchanged. Use a manifest `ref` to pin a dependency. The lockfile remains local
-because it includes machine-local dependencies and installation state.
-
-Dry runs may refresh the Git cache but leave installed output and existing
-lockfile contents unchanged. Between runs, deleting the cache or lockfile is
-safe; the next sync downloads or regenerates what it needs. Do not delete the
-lockfile during a run. Cache entries are keyed by dependency ID, URL, ref, and
-sparse paths; entries for old configurations can be removed by deleting
-`~/.cache/skillctl/` (or its configured equivalent).
-
-## Install for Claude Code
-
-Claude Code does not read `~/.agents/skills`, and it only discovers skills one
-level deep, so the nested `_managed/` tree is invisible to it. `skillctl sync`
-therefore finishes by copying every authored and managed skill flat into
-`~/.claude/skills`. Run the copy on its own after editing an authored skill:
-
-```sh
-skillctl install-claude --dry-run
-skillctl install-claude
-```
-
-Pass `--claude-target` to install somewhere else, or `sync --no-claude` to
-skip the copy. The command records what it installed in
-`<target>/.skillctl-owned` and only replaces or removes those entries; other
-content, such as Claude's own `synced/` directory, is left alone. Unchanged skills
-stay in place; changed owned entries are replaced and deselected owned entries
-are removed. It fails
-without changing anything if a skill name already exists in the target but is
-not recorded as owned.
-
-Set `claude: false` on a dependency to keep its skills out of Claude Code
-while still materializing them in `_managed/`. Use it for skills a repository
-already ships in its own `.claude/skills`, which Claude loads when working in
-that repository. It requires `explicit` selection.
-
-## Add or Edit an Authored Skill
-
-Authored skills live at the repository root and use the Agent Skills layout:
-
-```text
-<skill-name>/
-  SKILL.md
-  references/    # optional supporting documentation
-  scripts/       # optional reusable tools
-  templates/     # optional reusable artifacts
-```
-
-Every `SKILL.md` requires YAML frontmatter:
-
-```yaml
----
-name: skill-name
-description: Use when the agent encounters the concrete situations that should load this skill.
----
-```
-
-Use a lowercase, hyphen-separated name. Keep the description focused on when
-the skill applies so runtimes can make a reliable discovery decision. Do not
-put project-specific instructions in a broadly reusable skill.
-
-Root-level Markdown files are also visible to runtimes that support flat
-skills. They therefore need valid `name` and `description` frontmatter too;
-this README follows that contract so Reasonix can index it without warnings.
-
-After editing an authored skill, add or update focused regression coverage when
-its behavior is machine-checkable, then run the complete validation suite.
-
-## Add a Public Managed Dependency
-
-Public dependencies belong in `deps.yaml`. Each entry requires a stable ID, an
-HTTPS GitHub URL, and exactly one selection mode. An optional `ref` pins a tag,
-branch, or commit; optional `sparse` paths limit checkout size; optional
-`claude: false` hides the dependency from Claude Code.
-
-Use `explicit` when the exact upstream-to-local mappings are known:
+Use `explicit` to pick specific skills:
 
 ```yaml
 - id: example-tools
   url: https://github.com/example/agent-skills.git
-  ref: v1.2.3
-  sparse: [skills]
+  ref: v1.2.3        # optional: pin a tag, branch, or commit
+  sparse: [skills]   # optional: check out only these paths
   selection:
     mode: explicit
     include:
@@ -263,25 +96,25 @@ Use `explicit` when the exact upstream-to-local mappings are known:
         destination: reviewing
 ```
 
-Use `discovery` when every immediate child directory containing `SKILL.md`
-beneath one upstream root should be installed:
+Use `discovery` to take every skill folder directly under one directory:
 
 ```yaml
 - id: example-collection
   url: https://github.com/example/agent-skills.git
-  sparse: [skills]
   selection:
     mode: discovery
     root: skills
-    exclude:
-      - experimental-skill
+    exclude: [experimental-skill]
 ```
 
-### Route Large Collections
+A managed skill is installed under its `destination` and renamed to match, so
+upstream skills with the same name can coexist.
 
-Every installed skill's name and description sits in each agent session, so a
-collection of dozens of skills crowds discovery even when it is rarely used.
-Add a `router` to collapse a dependency into one skill:
+### Routers
+
+An agent loads the name and description of every installed skill into each
+session, so a collection of dozens crowds out the rest. Add a `router` to
+install the whole collection as a single skill:
 
 ```yaml
 - id: example-collection
@@ -289,125 +122,146 @@ Add a `router` to collapse a dependency into one skill:
   router:
     name: example-skills
     description: >-
-      Use for Example work: the concrete situations any of its skills cover.
+      Use for Example work: deploys, debugging, and billing questions.
   selection:
-    mode: explicit
-    include:
-      - source: skills/reviewing
-        destination: reviewing
+    mode: discovery
+    root: skills
 ```
 
-`skillctl sync` installs `_managed/example-skills/SKILL.md` and nests guides
-under `_managed/example-skills/skills/<destination>/`. It renames every nested
-`SKILL.md` to `GUIDE.md` and updates local Markdown references to renamed files,
-so recursive discovery exposes only the router. A conflicting `GUIDE.md` fails
-synchronization before replacing the live tree.
+The agent sees only `example-skills`. When it loads that skill, it gets an
+index of the collection and reads the one guide it needs. Write the description
+to cover everything the collection handles, because that is all the agent sees
+up front. Routed skills cannot be invoked directly by name.
 
-Small routers include full guide descriptions. Routers with more than 12 guides
-or over 8,000 characters of index entries instead list guide names grouped into
-linked indexes of at most 12 descriptions. Load the relevant index, then the
-selected guide; resolve paths from the file containing them.
+### Keeping a dependency out of Claude Code
 
-Write a concise router description covering its task branches: only that
-frontmatter description is preloaded in the agent's skill catalog. Full guide
-descriptions remain available in the indexes without inflating every turn.
+Set `claude: false` on an entry to sync its skills without copying them into
+`~/.claude/skills`. This suits skills that a project already ships in its own
+`.claude/skills`. It requires `explicit` selection or a router.
 
-Nested destinations only need to be unique within their router. A nested skill
-cannot be invoked directly by name.
+## Local-only changes
 
-Prefer explicit selection when only a reviewed subset is wanted. Before
-committing a dependency change, run a dry run, inspect the resolved tree, apply
-the synchronization, and run the tests.
-
-## Machine-Local Dependencies
-
-Use the ignored `deps.local.yaml` for dependencies that should exist only on
-one machine. Back this file up separately because it is intentionally not
-published with the repository.
-
-The overlay supports three operations:
-
-- `add` introduces a complete dependency using HTTPS, SSH, or SCP-style Git
-  transport;
-- `extend` adds mappings to an existing `explicit` dependency; and
-- `remove` excludes a dependency declared by ID in `deps.yaml`.
+`deps.local.yaml` changes the skill set on one machine without touching
+`deps.yaml`. It is git-ignored, so back it up yourself.
 
 ```yaml
 version: 1
-add:
-  - id: local-example
-    url: ssh://source-control@example.test/team/local-example.git
+add:      # a new dependency; private HTTPS and SSH repositories are allowed
+  - id: team-skills
+    url: ssh://git@example.test/team/skills.git
     selection:
-      mode: explicit
-      include:
-        - source: skills/local-example
-          destination: local-example
-extend:
+      mode: discovery
+      root: skills
+extend:   # more skills from an explicit dependency in deps.yaml
   - id: terraform-skill
     include:
-      - source: skills/another-public-skill
-        destination: another-public-skill
-remove:
+      - source: skills/another-skill
+        destination: another-skill
+remove:   # dependencies from deps.yaml to skip
   - googleworkspace-cli
 ```
 
-The overlay cannot redefine a base dependency, change a selection mode, extend
-a discovery dependency, remove a locally added dependency, or select a source
-outside an existing sparse checkout.
+## Claude Code
 
-## Validate Changes
+Claude Code reads `~/.claude/skills` and only looks one folder deep, so it
+cannot see `_managed/`. `skillctl` copies each authored and managed skill there
+as its own folder.
 
-Use the committed Cargo lockfile for local checks:
+- Run `skillctl install-claude` after editing an authored skill.
+- Pass `--claude-target PATH` to install somewhere else, or `sync --no-claude`
+  to skip the copy.
+- `skillctl` records what it installed in `.skillctl-owned` and only replaces
+  or removes those folders. If a folder it did not install has the same name
+  as a skill, it stops without changing anything.
+
+## Writing a skill
+
+Add a folder at the repository root:
+
+```text
+my-skill/
+  SKILL.md
+  references/   # optional: documents the skill links to
+  scripts/      # optional: tools the skill runs
+```
+
+`SKILL.md` starts with YAML frontmatter:
+
+```yaml
+---
+name: my-skill
+description: Use when <the situations that should load this skill>.
+---
+```
+
+Use a lowercase, hyphenated name that matches the folder. The description
+decides when an agent loads the skill, so describe when to use it rather than
+what it contains.
+
+## Sharing skills without `skillctl`
+
+Copy any authored skill folder into another skills directory, or bundle them
+all as a plugin:
+
+```sh
+skillctl package-plugin
+```
+
+The plugin is written to `dist/<name>/`, where `<name>` comes from
+[`plugin.json`](plugin.json). It contains only Git-tracked files from the
+authored skills, so stage new files first. An existing output folder is never
+overwritten; move or delete it before packaging again.
+
+`dispatch-tickets` includes its own Rust source. Its launcher, `scripts/run`
+(`scripts/run.ps1` on Windows), builds it on first use, so it needs Rust
+wherever it runs. No prebuilt binaries are downloaded.
+
+## How sync works
+
+- Both manifests are validated before anything is fetched. Unsafe paths,
+  duplicate IDs or destinations, and clashes with authored skills are errors.
+- The new `_managed/` tree is built in a staging directory and swapped in only
+  when it is complete. If anything fails, the existing tree stays in place.
+- Every run checks upstream, and a failed fetch never falls back to old
+  content. Set `ref` to hold a dependency at one version.
+- Clones are cached in `~/.cache/skillctl` (`$XDG_CACHE_HOME/skillctl` when
+  set, `%LOCALAPPDATA%\skillctl` on Windows). Deleting the cache is safe.
+- `.skillctl.lock` records the commit each dependency resolved to and stops two
+  syncs from running at once. It is git-ignored and safe to delete between
+  runs.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| `another sync is in progress` | Look for a running `skillctl` process. The `.skillctl.lock` file stays on disk between runs and is not the problem. |
+| An edit under `_managed/` disappeared | That folder is regenerated. Make the change in an authored skill, a manifest, or the upstream repository. |
+| Sync failed | Fix the first error reported and run `skillctl sync --dry-run`. The previous `_managed/` tree is still installed. |
+| `exists and is not managed by skillctl` | A folder in `~/.claude/skills` has the same name as a skill being installed. Move or rename it. |
+
+## Development
+
+`skillctl` lives in `src/`, with its output templates in `templates/` and
+tests in `tests/`. `dispatch-tickets` is a separate crate. Run both sets of
+checks before opening a pull request:
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-targets --all-features
-cargo test --locked --workspace --doc
+
 cargo fmt --manifest-path dispatch-tickets/Cargo.toml -- --check
 cargo clippy --manifest-path dispatch-tickets/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path dispatch-tickets/Cargo.toml --locked --all-targets
-cargo build --locked --workspace --all-targets --all-features
-cpd --config .jscpd.json --no-tips --no-colors
-./target/debug/skillctl sync --dry-run
 ```
 
-Install the Rust duplication tool with `cargo install jscpd --version 5.4.3 --locked`.
-CI uses the shared `rust-check` and `code-duplication` actions pinned to the
-`kellen-miller/ci` release commit (`@<sha> # vX.Y.Z`), which Renovate updates.
-All maintained executable code and tests in this repository use Rust; downloaded
-upstream skill content retains its original implementation languages.
-
-The publication tests ensure that only reviewed public source is tracked.
-Generated dependencies, machine-local manifests, lock files, caches, private
-credentials, and legacy updater artifacts must remain untracked.
-
-## Troubleshooting
-
-### Reasonix reports a missing skill description
-
-Find the reported Markdown file and add valid YAML frontmatter containing both
-`name` and `description`. Reasonix loads root-level Markdown as flat skills;
-plain documentation without frontmatter produces an index warning.
+CI also runs a duplication check. To run it locally:
 
 ```sh
-reasonix doctor --json
+cargo install jscpd --version 5.4.3 --locked
+cpd --config .jscpd.json --no-tips --no-colors
 ```
 
-### `skillctl` says another synchronization is running
+## License
 
-Check for a live `skillctl sync` process. The `.skillctl.lock` file may remain
-on disk between runs and is harmless; the operating-system lock, not the file's
-mere presence, determines whether synchronization is active.
-
-### A managed edit disappeared
-
-Move the durable change to the authored skill, the appropriate dependency
-manifest, or the upstream dependency. `_managed/` is rebuilt output and cannot
-own lasting changes.
-
-### Synchronization failed
-
-Read the first manifest, Git, or validation error. Correct that source problem
-and rerun `skillctl sync --dry-run`. The existing `_managed/` tree remains the
-active version until a complete synchronization succeeds.
+[MIT](LICENSE)
