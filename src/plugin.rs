@@ -1,22 +1,29 @@
 //! Assemble root-level authored skills into an installable plugin.
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, safe_name};
 use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
 use std::{collections::BTreeSet, fs, io::Write, path::Path, process::Command};
 
+#[derive(Deserialize)]
+struct PluginManifest {
+    name: String,
+}
+
 pub(crate) fn package_plugin(root: &Path, manifest: &Manifest, out: &mut dyn Write) -> Result<()> {
+    let plugin_json = fs::read(root.join("plugin.json")).context("cannot read plugin.json")?;
+    let plugin: PluginManifest =
+        serde_json::from_slice(&plugin_json).context("cannot parse plugin.json")?;
+    safe_name(&plugin.name).context("plugin.json name must be a safe directory name")?;
     let directory = root.join("dist");
     fs::create_dir_all(&directory)?;
-    let destination = directory.join("kellen-skills");
+    let destination = directory.join(&plugin.name);
     ensure!(
         !destination.exists(),
         "{} already exists; move it before packaging again",
         destination.display()
     );
     let stage = tempfile::tempdir_in(&directory)?;
-    fs::write(
-        stage.path().join("plugin.json"),
-        include_str!("../templates/plugin.json"),
-    )?;
+    fs::write(stage.path().join("plugin.json"), plugin_json)?;
     fs::copy(root.join("LICENSE"), stage.path().join("LICENSE"))?;
     let files = Command::new("git")
         .args(["ls-files", "-z", "--"])

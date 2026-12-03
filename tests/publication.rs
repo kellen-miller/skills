@@ -39,6 +39,7 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
         "LICENSE",
         "README.md",
         "deps.yaml",
+        "plugin.json",
         "Cargo.toml",
         "Cargo.lock",
         ".jscpd.json",

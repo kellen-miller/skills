@@ -108,5 +108,7 @@ fn discover_root(explicit: Option<&Path>, home: &Path) -> Result<PathBuf> {
         return Ok(std::fs::canonicalize(fallback)?);
     }
 
-    bail!("cannot find skills checkout; pass --root or install ~/.agents/skills")
+    bail!(
+        "cannot find a skills checkout: run inside one, pass --root, or link it at ~/.agents/skills"
+    )
 }
