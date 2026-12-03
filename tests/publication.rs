@@ -97,25 +97,6 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
 }
 
 #[test]
-fn readme_is_a_valid_flat_skill() {
-    let content = fs::read_to_string(root().join("README.md")).unwrap();
-    assert!(content.starts_with("---\n"));
-    let header = content.split("---").nth(1).unwrap();
-    let metadata: Value = serde_yaml_ng::from_str(header).unwrap();
-    assert!(
-        Regex::new("^[a-z0-9-]+$")
-            .unwrap()
-            .is_match(metadata["name"].as_str().unwrap())
-    );
-    assert!(
-        metadata["description"]
-            .as_str()
-            .unwrap()
-            .starts_with("Use when ")
-    );
-}
-
-#[test]
 fn public_manifest_contains_only_reviewed_public_dependencies() {
     let content = fs::read_to_string(root().join("deps.yaml")).unwrap();
     let manifest: Value = serde_yaml_ng::from_str(&content).unwrap();

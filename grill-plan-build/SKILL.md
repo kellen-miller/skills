@@ -291,8 +291,7 @@ Preserve worker evidence until transfer is verified.
 
 ## Supporting Skill Resolution
 
-Read registered supporting skills from their installed paths; personal skills
-live under `~/.agents/skills`. Resolve references relative to each skill. If a
-supporting capability is unavailable, carry out this contract directly where
-possible and disclose the material limitation, retaining the same owners and
-acceptance boundaries.
+Read registered supporting skills from their installed paths and resolve
+references relative to each skill. If a supporting capability is unavailable,
+carry out this contract directly where possible and disclose the material
+limitation, retaining the same owners and acceptance boundaries.
