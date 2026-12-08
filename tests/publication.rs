@@ -53,6 +53,7 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
         "frontend-design/",
         "grill-plan-build/",
         "dispatch-tickets/",
+        "write-like-me/",
         "src/",
         "tests/",
         "templates/",
