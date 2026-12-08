@@ -21,8 +21,8 @@ newest first, with surrounding context. Collect a few hundred. Write each to
 `~/.agents/voice/raw/<source>.md`:
 
 ```
-### 2026-12-04 | DM with Sam Reyes | reply
-ctx: Sam Reyes: <the message being answered, up to 300 characters, or "none">
+### 2026-12-04 | DM with John Doe | reply
+ctx: John Doe: <the message being answered, up to 300 characters, or "none">
 msg:
 > <the user's message, each line prefixed with "> ">
 ```
