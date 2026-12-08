@@ -52,6 +52,7 @@ Authored skills:
 | [`adversarial-review`](adversarial-review/SKILL.md) | Gets one independent, read-only critique of a plan or diff, from a different provider when possible. |
 | [`explain-implementation`](explain-implementation/SKILL.md) | Explains a finished change in its PR with a diagram, evidence, and merge risk. |
 | [`frontend-design`](frontend-design/SKILL.md) | Reviews and guides UI work: layout, states, accessibility, design-system fit. |
+| [`write-like-me`](write-like-me/SKILL.md) | Drafts chat replies and other short messages in your own voice, from your real messages kept outside the repo. |
 
 Managed skills, as selected in `deps.yaml`:
 

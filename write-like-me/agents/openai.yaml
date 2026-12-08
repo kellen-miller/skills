@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Like Me"
+  short_description: "Draft short messages in your own voice"
+  default_prompt: "Use $write-like-me to draft a reply to this message in my voice from my real messages."
