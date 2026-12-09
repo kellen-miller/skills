@@ -720,8 +720,8 @@ dependencies:
           destination: entra-app-registration
         - source: skills/microsoft-foundry
           destination: microsoft-foundry
-        - source: skills/python-appservice-deploy
-          destination: python-appservice-deploy
+        - source: skills/azure-appservice-deploy
+          destination: azure-appservice-deploy
   - id: redpanda-skills
     url: https://github.com/redpanda-data/skills.git
     sparse:
