@@ -118,6 +118,8 @@ fn public_manifest_contains_only_reviewed_public_dependencies() {
         "azure-skills",
         "redpanda-skills",
         "grafana-gcx",
+        "anneal",
+        "unsafe-rust",
     ]
     .into_iter()
     .collect();
