@@ -59,9 +59,9 @@ Managed skills, as selected in `deps.yaml`:
 - Engineering workflow: [obra/superpowers](https://github.com/obra/superpowers),
   [mattpocock/skills](https://github.com/mattpocock/skills), and
   [grp06/useful-codex-skills](https://github.com/grp06/useful-codex-skills).
-- Single tools: Deburr, Terraform, OpenFGA, and unslop-ai-text.
-- Platforms, each installed as one router skill: AWS, Azure, Cloudflare,
-  Datadog, Google Workspace, Grafana, and Redpanda.
+- Single tools: Deburr, Terraform, OpenFGA, unsafe-rust, and unslop-ai-text.
+- Platforms, each installed as one router skill: Anneal, AWS, Azure,
+  Cloudflare, Datadog, Google Workspace, Grafana, and Redpanda.
 
 ## Commands
 
