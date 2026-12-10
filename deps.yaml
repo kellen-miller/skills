@@ -1,5 +1,27 @@
 version: 1
 dependencies:
+  - id: anneal
+    url: https://github.com/google/anneal.git
+    sparse:
+      - skills
+      - trusted/cargo-anneal/skills
+    router:
+      name: anneal-skills
+      description: >-
+        Use for Anneal formal verification of Rust in Lean 4: cargo-anneal
+        setup and verify, receipts, spec authoring, proof scaling and
+        boundary audits.
+    selection:
+      mode: explicit
+      include:
+        - source: skills/boundary-audit
+          destination: boundary-audit
+        - source: skills/proof-scaling
+          destination: proof-scaling
+        - source: skills/spec-authoring
+          destination: spec-authoring
+        - source: trusted/cargo-anneal/skills/cargo-anneal
+          destination: cargo-anneal
   - id: aws-agent-toolkit
     url: https://github.com/aws/agent-toolkit-for-aws.git
     sparse:
@@ -829,6 +851,15 @@ dependencies:
       include:
         - source: skills/terraform-skill
           destination: terraform-skill
+  - id: unsafe-rust
+    url: https://github.com/google/zerocopy.git
+    sparse:
+      - skills/unsafe-rust
+    selection:
+      mode: explicit
+      include:
+        - source: skills/unsafe-rust
+          destination: unsafe-rust
   - id: unslop-ai-text
     url: https://github.com/JCarterJohnson/vibecoded-design-tells.git
     sparse:
