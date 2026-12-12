@@ -45,6 +45,7 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
         ".jscpd.json",
         "renovate.json",
         "rust-toolchain.toml",
+        "mise.toml",
     ];
     let prefixes = [
         ".github/workflows/",
