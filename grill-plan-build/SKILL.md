@@ -118,9 +118,11 @@ and tasks too broad for one context. Explain which tasks can run together and
 which must serialize. A worker's executable brief contains only its assignment;
 the parent plan and shared decisions are read-only pointers.
 
-Group tasks into review slices: one task, or a few tasks integrated together
-that a reviewer can read as one change. Name each slice in the graph so its
-review is planned, not improvised. What matters is how much a reviewer must
+A slice is such a cut as it is integrated, verified, and reviewed; tasks are the
+worker assignments inside it. A slice is one task, or a few tasks that a
+reviewer can read as one change, and one needing more than one worker context
+is split into tasks. Name each slice in the graph so its review is planned, not
+improvised. What matters is how much a reviewer must
 read: a slice too big to review in one sitting is too big, so split it or
 review it sooner.
 
@@ -256,7 +258,7 @@ new files. Never mix those transfer protocols within one task.
 Verify changed paths, starting-commit ancestry, validation output, and returned
 risks before accepting a result. Integrate in dependency order and run checks
 on the combined source; worker test passes do not prove integrated correctness.
-Only verified integration unblocks dependents, and a completed review slice
+Only verified integration unblocks dependents, and a completed slice
 also needs its review disposition (section 5). Update the canonical task index
 from executor evidence.
 
@@ -272,7 +274,7 @@ the parent feature. Repairs to integrated work are new tasks at the current tip.
 
 ## 5. Review And Explain In The PR
 
-After each review slice is integrated and verified, run a fresh
+After each slice is integrated and verified, run a fresh
 `$adversarial-review` on that slice's diff alone, before work that depends on it
 is dispatched. Independent work may continue while the review runs. It covers
 correctness, design clarity, scope, error handling, validation, and applicable
