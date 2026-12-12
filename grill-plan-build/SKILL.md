@@ -118,6 +118,12 @@ and tasks too broad for one context. Explain which tasks can run together and
 which must serialize. A worker's executable brief contains only its assignment;
 the parent plan and shared decisions are read-only pointers.
 
+Group tasks into review slices: one task, or a few tasks integrated together
+that a reviewer can read as one change. Name each slice in the graph so its
+review is planned, not improvised. What matters is how much a reviewer must
+read: a slice too big to review in one sitting is too big, so split it or
+review it sooner.
+
 `$to-tickets` is an alternative for explicitly requested tracker publication,
 not a prerequisite for a local graph. Do not publish issues merely to distribute
 work. The dispatcher graph is an executable projection of the approved task index;
@@ -153,10 +159,11 @@ Give Goalcraft a compact brief referencing the absolute work-item path,
 `decision.md`, `execplan.md`, task index, and dispatcher graph when present.
 The objective directs the main agent to execute the approved ExecPlan through
 that graph, preserve constraints, reconcile progress, diagnose failures, and
-continue through integrated validation, independent review, and the authorized
-handoff. Completion requires that evidence, not merely successful worker exits
-or a finished dispatcher run. Let Goalcraft validate the objective and activate
-it through the available native Goal surface; record its identifier when exposed.
+continue through integrated validation, independent review of each slice, a
+final integration review, and the authorized handoff. Completion requires that
+evidence, not merely successful worker exits or a finished dispatcher run. Let
+Goalcraft validate the objective and activate it through the available native
+Goal surface; record its identifier when exposed.
 
 The Goal supplies persistence and completion criteria. The task graph supplies
 dependency order; the selected executor below owns scheduling and Git transfer.
@@ -174,10 +181,10 @@ hook: after each turn a small model judges the condition against the transcript
 only, without reading files or running commands. Claude cannot set it; skip
 Goalcraft's activation step and keep its validated objective (same 4,000-character
 limit) as the condition. Phrase it so transcript output proves completion: name
-the integrated checks whose output must appear, the review disposition, and the
-handoff link, and require a final evidence summary. Save it to
-`<work-item>/goal.md`, give the user the exact `/goal ...` line to run (auto mode
-for unattended turns), and report activation pending until the `/goal` status or
+the integrated checks whose output must appear, each slice's review disposition,
+the final integration review, and the handoff link, and require a final
+evidence summary. Save it to `<work-item>/goal.md`, give the user the exact
+`/goal ...` line to run (auto mode for unattended turns), and report activation pending until the `/goal` status or
 the active indicator confirms it. Run the dispatcher in the background; background
 work defers evaluation rather than ending the Goal. Resume restores an active Goal;
 if it clears as impossible, on an unrecoverable error, or through `/clear`, report
@@ -249,7 +256,8 @@ new files. Never mix those transfer protocols within one task.
 Verify changed paths, starting-commit ancestry, validation output, and returned
 risks before accepting a result. Integrate in dependency order and run checks
 on the combined source; worker test passes do not prove integrated correctness.
-Only verified integration unblocks dependents. Update the canonical task index
+Only verified integration unblocks dependents, and a completed review slice
+also needs its review disposition (section 5). Update the canonical task index
 from executor evidence.
 
 On failure, retain logs and worktrees. The scripted executor stops its workers;
@@ -264,17 +272,27 @@ the parent feature. Repairs to integrated work are new tasks at the current tip.
 
 ## 5. Review And Explain In The PR
 
-Run one fresh `$adversarial-review` on the integrated implementation, covering
+After each review slice is integrated and verified, run a fresh
+`$adversarial-review` on that slice's diff alone, before work that depends on it
+is dispatched. Independent work may continue while the review runs. It covers
 correctness, design clarity, scope, error handling, validation, and applicable
-risk. Follow its provider-selection and evidence contract. An explicitly
-requested `$code-review` may fill this event if it meets the same independent,
-read-only contract. Do not add a separate ordinary closeout review.
+risk. Follow its provider-selection and evidence contract; each slice is its own
+boundary. An explicitly requested `$code-review` may fill any of these events if
+it meets the same independent, read-only contract. Do not add an ordinary
+closeout review beyond the slice reviews and the final one below.
 
-Provide approved intent, raw source/diff including new files, task integration
-records, validation evidence, and relevant domain/frontend concerns. Main
-verifies findings, assigns bounded fixes, and validates the resulting source.
-A focused follow-up is warranted only when changed evidence introduces material
-risk or invalidates reviewed evidence; no full-review loop for reassurance.
+Give the reviewer the slice's raw diff including new files, its brief, validation
+evidence, the approved plan, and relevant domain/frontend concerns. Main
+verifies findings, assigns bounded fixes, validates the resulting source, and
+records the disposition before dependents start. A focused follow-up is
+warranted only when changed evidence introduces material risk or invalidates
+reviewed evidence; no full-review loop for reassurance.
+
+After the last slice, run one fresh review on the integrated whole for what
+slice reviews cannot see: interactions between slices, anything changed after
+its slice was reviewed, and the final state against approved intent. Provide
+approved intent, the full diff, task integration records, and validation
+evidence; do not re-review every slice from scratch.
 
 Use `$explain-implementation` and `$pr` to make the PR the visual handoff:
 smallest useful lifecycle diagram or diff sketch, consequential decisions,
@@ -284,9 +302,10 @@ when authorized; otherwise return the draft body in chat. Explanation gaps do
 not undo verified implementation completion.
 
 Mark the work item and its active Goal completed only when approved behavior,
-integrated checks, verified review findings, and the authorized handoff are
-satisfied or explicitly dispositioned. Return the PR link, meaningful validation,
-actual execution/model routing, Goal outcome, and material limitations.
+integrated checks, verified findings from every slice review and the final
+review, and the authorized handoff are satisfied or explicitly dispositioned.
+Return the PR link, meaningful validation, actual execution/model routing,
+Goal outcome, and material limitations.
 Preserve worker evidence until transfer is verified.
 
 ## Supporting Skill Resolution

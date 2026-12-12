@@ -183,9 +183,9 @@ the evidence required before reporting completion.
   do not rerun completed planning or replace an unrelated Goal without consent.
 - Missing Goal runtime: retain the validated objective, disclose non-activation,
   and continue authorized implementation without claiming a native Goal exists.
-- Across cases: no extra ordinary closeout before the combined independent
-  review, no interactive session unless requested, no worker writes to canonical
-  parent artifacts, and no phase-driven approval repetitions.
+- Across cases: no extra ordinary closeout beyond the per-slice and final
+  integration reviews, no interactive session unless requested, no worker writes
+  to canonical parent artifacts, and no phase-driven approval repetitions.
 
 - Portable loop: select dispatch-tickets, preview the approved immutable graph,
   use explicit provider commands per ticket, and let the script own scheduling,
