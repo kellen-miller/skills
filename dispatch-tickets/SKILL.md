@@ -69,7 +69,7 @@ status. Set `XDG_CACHE_HOME` on macOS/Linux to select another build cache.
 local coding-agent processes and performs Git writes. A request to execute the
 approved implementation covers those local actions; preview-only requests do
 not. The dispatcher does not push, publish a PR, write to issue trackers, deploy,
-or conduct the final independent review.
+or conduct independent reviews.
 
 Monitor the foreground process through the runtime's resumable execution tools;
 keep user updates concise. In Claude Code, start `run` with Bash
@@ -104,6 +104,6 @@ operation before restarting; the script only recovers a completed merge when
 its recorded parents match exactly. Do not edit state to bypass a failure.
 
 The main agent verifies the combined result and planned acceptance, performs the
-selected independent review, and directs bounded repairs. Script completion
+selected independent reviews, and directs bounded repairs. Script completion
 means graph checks passed, not that review or publication is complete. Use
 `$explain-implementation` and `$pr` for the authorized visual PR handoff.
