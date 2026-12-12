@@ -9,4 +9,4 @@ concurrency:
 jobs:
   workflow-validation:
     name: .github/workflows
-    uses: kellen-miller/ci/.github/workflows/gh-actions-lint.yaml@ce487a82cf104195d4bd565eb89e63b592010c4c # v2.3.0
+    uses: kellen-miller/ci/.github/workflows/gh-actions-lint.yaml@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
