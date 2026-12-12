@@ -254,6 +254,9 @@ wherever it runs. No prebuilt binaries are downloaded.
 
 ## Development
 
+Install [mise](https://mise.jdx.dev) and run `mise install`; it reads the Rust version from
+`rust-toolchain.toml` (the root and `dispatch-tickets/` each have one).
+
 `skillctl` lives in `src/`, with its output templates in `templates/` and
 tests in `tests/`. `dispatch-tickets` is a separate crate. Run both sets of
 checks before opening a pull request:
