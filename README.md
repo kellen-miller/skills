@@ -61,7 +61,7 @@ Managed skills, as selected in `deps.yaml`:
   [grp06/useful-codex-skills](https://github.com/grp06/useful-codex-skills).
 - Single tools: Deburr, Terraform, OpenFGA, unsafe-rust, and unslop-ai-text.
 - Platforms, each installed as one router skill: Anneal, AWS, Azure,
-  Cloudflare, Datadog, Google Workspace, Grafana, and Redpanda.
+  Cloudflare, Datadog, Google Workspace, and Grafana.
 
 ## Commands
 
