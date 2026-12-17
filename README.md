@@ -61,7 +61,7 @@ Managed skills, as selected in `deps.yaml`:
   [grp06/useful-codex-skills](https://github.com/grp06/useful-codex-skills).
 - Single tools: Deburr, Terraform, OpenFGA, unsafe-rust, and unslop-ai-text.
 - Platforms, each installed as one router skill: Anneal, AWS, Azure,
-  Cloudflare, Datadog, Google Workspace, Grafana, and Redpanda.
+  Cloudflare, Datadog, Google Workspace, and Grafana.
 
 ## Commands
 
@@ -108,6 +108,29 @@ Use `discovery` to take every skill folder directly under one directory:
     exclude: [experimental-skill]
 ```
 
+Prefer `discovery` when you want everything under a directory: an explicit
+list fails the sync as soon as upstream renames or deletes one listed skill.
+
+Use `roots` when the skills sit under several directories. Each root may set a
+`prefix`, prepended to the folder name to form the destination, and its own
+`exclude`:
+
+```yaml
+- id: example-monorepo
+  url: https://github.com/example/monorepo.git
+  selection:
+    mode: discovery
+    roots:
+      - path: apps/web/.claude/skills
+        prefix: web-
+        exclude: [experimental-skill]
+      - path: apps/api/.claude/skills
+        prefix: api-
+```
+
+`root` with a sibling `prefix` and `exclude` is shorthand for a single entry in
+`roots`. Two roots that produce the same destination fail the sync.
+
 A managed skill is installed under its `destination` and renamed to match, so
 upstream skills with the same name can coexist.
 
@@ -138,7 +161,8 @@ up front. Routed skills cannot be invoked directly by name.
 
 Set `claude: false` on an entry to sync its skills without copying them into
 `~/.claude/skills`. This suits skills that a project already ships in its own
-`.claude/skills`. It requires `explicit` selection or a router.
+`.claude/skills`. It works with any selection: the sync records which folders
+each dependency installed, and `install-claude` skips those.
 
 ## Local-only changes
 

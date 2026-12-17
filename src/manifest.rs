@@ -33,8 +33,19 @@ pub struct Selection {
     pub mode: String,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub include: Vec<Mapping>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub roots: Vec<DiscoveryRoot>,
+}
+
+/// One directory whose child skill folders are all installed.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiscoveryRoot {
+    pub path: String,
+    /// Prepended to each folder name to form the destination.
     #[serde(skip_serializing_if = "String::is_empty", default)]
-    pub root: String,
+    pub prefix: String,
+    /// Folder names under `path` to skip.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub exclude: Vec<String>,
 }
@@ -538,12 +549,7 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
         });
     }
 
-    let selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
-    ensure!(
-        dependency.claude || selection.mode == "explicit" || dependency.router.is_some(),
-        "{context}.claude: false requires explicit selection or a router"
-    );
-    dependency.selection = selection;
+    dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
     Ok(dependency)
 }
 
@@ -578,27 +584,77 @@ fn normalize_selection(raw: &Value, context: &str, sparse: &[String]) -> Result<
             }
         }
         "discovery" => {
+            let context = format!("{context}.selection");
             manifest_mapping(
                 raw,
-                &format!("{context}.selection"),
-                &["mode", "root", "exclude"],
-                &["mode", "root"],
+                &context,
+                &["mode", "root", "roots", "prefix", "exclude"],
+                &["mode"],
             )?;
-            selection.root =
-                safe_repo_path(&mapping["root"], &format!("{context}.selection.root"), true)?;
-            if let Some(exclude) = mapping.get("exclude") {
-                selection.exclude = unique_manifest_strings(
-                    exclude,
-                    &format!("{context}.selection.exclude"),
-                    false,
-                )?;
-            }
+            // `root` with sibling `prefix` and `exclude` is shorthand for a one-entry `roots`.
+            let raw_roots = match (mapping.get("root"), mapping.get("roots")) {
+                (Some(path), None) => vec![(context.clone(), path, mapping)],
+                (None, Some(roots)) => {
+                    ensure!(
+                        !mapping.contains_key("prefix") && !mapping.contains_key("exclude"),
+                        "{context}.roots entries set their own prefix and exclude"
+                    );
+                    let roots = roots
+                        .as_sequence()
+                        .filter(|roots| !roots.is_empty())
+                        .with_context(|| format!("{context}.roots must be a non-empty list"))?;
+                    let mut raw_roots = Vec::new();
+                    for (index, raw_root) in roots.iter().enumerate() {
+                        let context = format!("{context}.roots[{index}]");
+                        let root = manifest_mapping(
+                            raw_root,
+                            &context,
+                            &["path", "prefix", "exclude"],
+                            &["path"],
+                        )?;
+                        raw_roots.push((context, &root["path"], root));
+                    }
 
-            ensure!(
-                sparse.is_empty() || beneath_sparse(&selection.root, sparse),
-                "{context} discovery root {} is outside sparse paths",
-                selection.root
-            );
+                    raw_roots
+                }
+                _ => bail!("{context} must set exactly one of root or roots"),
+            };
+            for (context, path, root) in raw_roots {
+                let mut discovery_root = DiscoveryRoot {
+                    path: safe_repo_path(path, &format!("{context} root path"), true)?,
+                    ..DiscoveryRoot::default()
+                };
+                if let Some(prefix) = root.get("prefix") {
+                    let prefix = prefix
+                        .as_str()
+                        .filter(|prefix| !prefix.is_empty())
+                        .with_context(|| format!("{context}.prefix must be a non-empty string"))?;
+                    safe_name(prefix).with_context(|| {
+                        format!("{context}.prefix must be a safe directory name prefix")
+                    })?;
+                    prefix.clone_into(&mut discovery_root.prefix);
+                }
+
+                if let Some(exclude) = root.get("exclude") {
+                    discovery_root.exclude =
+                        unique_manifest_strings(exclude, &format!("{context}.exclude"), false)?;
+                }
+
+                ensure!(
+                    sparse.is_empty() || beneath_sparse(&discovery_root.path, sparse),
+                    "{context} discovery root {} is outside sparse paths",
+                    discovery_root.path
+                );
+                ensure!(
+                    selection
+                        .roots
+                        .iter()
+                        .all(|existing| existing.path != discovery_root.path),
+                    "{context} repeats discovery root {}",
+                    discovery_root.path
+                );
+                selection.roots.push(discovery_root);
+            }
         }
         _ => bail!("{context}.selection.mode must be explicit or discovery"),
     }
@@ -606,7 +662,7 @@ fn normalize_selection(raw: &Value, context: &str, sparse: &[String]) -> Result<
     Ok(selection)
 }
 
-pub fn top_level_names(dependency: &Dependency) -> Vec<String> {
+fn top_level_names(dependency: &Dependency) -> Vec<String> {
     if let Some(router) = &dependency.router {
         return vec![router.name.clone()];
     }

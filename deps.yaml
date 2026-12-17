@@ -33,224 +33,56 @@ dependencies:
         costs across compute, storage, networking, databases, streaming, AI,
         IaC and resilience.
     selection:
-      mode: explicit
-      include:
-        - source: skills/core-skills/amazon-bedrock
-          destination: amazon-bedrock
-        - source: skills/core-skills/aws-ai-ml
-          destination: aws-ai-ml
-        - source: skills/core-skills/aws-auth
-          destination: aws-auth
-        - source: skills/core-skills/aws-billing-and-cost-management
-          destination: aws-billing-and-cost-management
-        - source: skills/core-skills/aws-cdk
-          destination: aws-cdk
-        - source: skills/core-skills/aws-cdk-blocks
-          destination: aws-cdk-blocks
-        - source: skills/core-skills/aws-cloudformation
-          destination: aws-cloudformation
-        - source: skills/core-skills/aws-compute
-          destination: aws-compute
-        - source: skills/core-skills/aws-containers
-          destination: aws-containers
-        - source: skills/core-skills/aws-database
-          destination: aws-database
-        - source: skills/core-skills/aws-deployment
-          destination: aws-deployment
-        - source: skills/core-skills/aws-iam
-          destination: aws-iam
-        - source: skills/core-skills/aws-messaging-and-streaming
-          destination: aws-messaging-and-streaming
-        - source: skills/core-skills/aws-networking
-          destination: aws-networking
-        - source: skills/core-skills/aws-observability
-          destination: aws-observability
-        - source: skills/core-skills/aws-sdk-js-v3-usage
-          destination: aws-sdk-js-v3-usage
-        - source: skills/core-skills/aws-sdk-python-usage
-          destination: aws-sdk-python-usage
-        - source: skills/core-skills/aws-sdk-swift-usage
-          destination: aws-sdk-swift-usage
-        - source: skills/core-skills/aws-security
-          destination: aws-security
-        - source: skills/core-skills/aws-serverless
-          destination: aws-serverless
-        - source: skills/core-skills/aws-storage
-          destination: aws-storage
-        - source: skills/core-skills/aws-well-architected-review
-          destination: aws-well-architected-review
-        - source: skills/core-skills/launch-with-aws
-          destination: launch-with-aws
-        - source: skills/core-skills/signing-in-to-aws
-          destination: signing-in-to-aws
-        - source: skills/specialized-skills/analytics-skills/amazon-opensearch-service
-          destination: amazon-opensearch-service
-        - source: skills/specialized-skills/analytics-skills/aws-cleanrooms
-          destination: aws-cleanrooms
-        - source: skills/specialized-skills/analytics-skills/connecting-to-data-source
-          destination: connecting-to-data-source
-        - source: skills/specialized-skills/analytics-skills/developing-applications-on-managed-service-for-apache-flink
-          destination: developing-applications-on-managed-service-for-apache-flink
-        - source: skills/specialized-skills/analytics-skills/exploring-data-catalog
-          destination: exploring-data-catalog
-        - source: skills/specialized-skills/analytics-skills/finding-data-lake-assets
-          destination: finding-data-lake-assets
-        - source: skills/specialized-skills/analytics-skills/ingesting-into-data-lake
-          destination: ingesting-into-data-lake
-        - source: skills/specialized-skills/analytics-skills/managing-amazon-kinesis-data-streams
-          destination: managing-amazon-kinesis-data-streams
-        - source: skills/specialized-skills/analytics-skills/managing-amazon-msk
-          destination: managing-amazon-msk
-        - source: skills/specialized-skills/analytics-skills/migrate-to-msk
-          destination: migrate-to-msk
-        - source: skills/specialized-skills/analytics-skills/migrating-to-amazon-redshift
-          destination: migrating-to-amazon-redshift
-        - source: skills/specialized-skills/analytics-skills/querying-data-lake
-          destination: querying-data-lake
-        - source: skills/specialized-skills/analytics-skills/redshift-guide
-          destination: redshift-guide
-        - source: skills/specialized-skills/aws-marketplace-skills/aws-marketplace-metering
-          destination: aws-marketplace-metering
-        - source: skills/specialized-skills/customer-communications-skills/amazon-ses
-          destination: amazon-ses
-        - source: skills/specialized-skills/customer-communications-skills/aws-sms-voice
-          destination: aws-sms-voice
-        - source: skills/specialized-skills/customer-communications-skills/aws-social-messaging
-          destination: aws-social-messaging
-        - source: skills/specialized-skills/database-skills/amazon-aurora-mysql
-          destination: amazon-aurora-mysql
-        - source: skills/specialized-skills/database-skills/amazon-aurora-postgresql
-          destination: amazon-aurora-postgresql
-        - source: skills/specialized-skills/database-skills/amazon-documentdb
-          destination: amazon-documentdb
-        - source: skills/specialized-skills/database-skills/amazon-dynamodb
-          destination: amazon-dynamodb
-        - source: skills/specialized-skills/database-skills/amazon-elasticache
-          destination: amazon-elasticache
-        - source: skills/specialized-skills/database-skills/amazon-keyspaces
-          destination: amazon-keyspaces
-        - source: skills/specialized-skills/database-skills/amazon-neptune
-          destination: amazon-neptune
-        - source: skills/specialized-skills/database-skills/aurora-dsql
-          destination: aurora-dsql
-        - source: skills/specialized-skills/database-skills/creating-amazon-aurora-db-cluster-with-instances
-          destination: creating-amazon-aurora-db-cluster-with-instances
-        - source: skills/specialized-skills/database-skills/exporting-rds-to-s3
-          destination: exporting-rds-to-s3
-        - source: skills/specialized-skills/database-skills/rds-db2
-          destination: rds-db2
-        - source: skills/specialized-skills/database-skills/rds-oracle
-          destination: rds-oracle
-        - source: skills/specialized-skills/database-skills/rds-oss
-          destination: rds-oss
-        - source: skills/specialized-skills/database-skills/rds-sqlserver
-          destination: rds-sqlserver
-        - source: skills/specialized-skills/database-skills/timestream-influxdb
-          destination: timestream-influxdb
-        - source: skills/specialized-skills/ec2-skills/amazon-ec2-image-builder
-          destination: amazon-ec2-image-builder
-        - source: skills/specialized-skills/ec2-skills/launching-ec2-instance-with-best-practices
-          destination: launching-ec2-instance-with-best-practices
-        - source: skills/specialized-skills/ec2-skills/setting-up-ec2-instance-profiles
-          destination: setting-up-ec2-instance-profiles
-        - source: skills/specialized-skills/end-user-computing-skills/amazon-workspaces-agent-access
-          destination: amazon-workspaces-agent-access
-        - source: skills/specialized-skills/migration-and-modernization-skills/aws-transform
-          destination: aws-transform
-        - source: skills/specialized-skills/migration-and-modernization-skills/dms-schema-conversion
-          destination: dms-schema-conversion
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/cloudfront
-          destination: cloudfront
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/configuring-vpc-endpoints-for-private-aws-service-access
-          destination: configuring-vpc-endpoints-for-private-aws-service-access
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/connecting-vpcs-with-peering
-          destination: connecting-vpcs-with-peering
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/creating-production-vpc-multi-az
-          destination: creating-production-vpc-multi-az
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/directconnect
-          destination: directconnect
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/enabling-lambda-vpc-internet-access
-          destination: enabling-lambda-vpc-internet-access
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/route53
-          destination: route53
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/shieldadvanced
-          destination: shieldadvanced
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/sitetositevpn
-          destination: sitetositevpn
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/transitgateway
-          destination: transitgateway
-        - source: skills/specialized-skills/networking-and-content-delivery-skills/waf
-          destination: waf
-        - source: skills/specialized-skills/operations-skills/aws-network-monitoring
-          destination: aws-network-monitoring
-        - source: skills/specialized-skills/operations-skills/setting-up-cloudtrail-multi-region
-          destination: setting-up-cloudtrail-multi-region
-        - source: skills/specialized-skills/operations-skills/setting-up-cloudwatch-alarm-notifications
-          destination: setting-up-cloudwatch-alarm-notifications
-        - source: skills/specialized-skills/operations-skills/setting-up-cloudwatch-observability
-          destination: setting-up-cloudwatch-observability
-        - source: skills/specialized-skills/operations-skills/troubleshooting-application-failures
-          destination: troubleshooting-application-failures
-        - source: skills/specialized-skills/quantum-computing-skills/amazon-braket
-          destination: amazon-braket
-        - source: skills/specialized-skills/resilience-skills/arc-region-switch
-          destination: arc-region-switch
-        - source: skills/specialized-skills/resilience-skills/aws-fault-injection-service
-          destination: aws-fault-injection-service
-        - source: skills/specialized-skills/resilience-skills/aws-resilience-lifecycle
-          destination: aws-resilience-lifecycle
-        - source: skills/specialized-skills/resilience-skills/recovery-controller-setup
-          destination: recovery-controller-setup
-        - source: skills/specialized-skills/resilience-skills/resilience-hub-failure-mode-assessment
-          destination: resilience-hub-failure-mode-assessment
-        - source: skills/specialized-skills/resilience-skills/resilience-hub-getting-started
-          destination: resilience-hub-getting-started
-        - source: skills/specialized-skills/resilience-skills/resilience-hub-multi-account
-          destination: resilience-hub-multi-account
-        - source: skills/specialized-skills/resilience-skills/resilience-program-design
-          destination: resilience-program-design
-        - source: skills/specialized-skills/security-and-identity-skills/creating-secrets-using-best-practices
-          destination: creating-secrets-using-best-practices
-        - source: skills/specialized-skills/serverless-skills/amazon-eventbridge-event-bus
-          destination: amazon-eventbridge-event-bus
-        - source: skills/specialized-skills/serverless-skills/aws-lambda-durable-functions
-          destination: aws-lambda-durable-functions
-        - source: skills/specialized-skills/serverless-skills/aws-lambda-managed-instances
-          destination: aws-lambda-managed-instances
-        - source: skills/specialized-skills/serverless-skills/aws-lambda-microvms
-          destination: aws-lambda-microvms
-        - source: skills/specialized-skills/serverless-skills/aws-step-functions
-          destination: aws-step-functions
-        - source: skills/specialized-skills/serverless-skills/connecting-lambda-to-api-gateway
-          destination: connecting-lambda-to-api-gateway
-        - source: skills/specialized-skills/serverless-skills/connecting-lambda-to-dynamodb
-          destination: connecting-lambda-to-dynamodb
-        - source: skills/specialized-skills/serverless-skills/creating-api-gateway-stage
-          destination: creating-api-gateway-stage
-        - source: skills/specialized-skills/serverless-skills/debugging-lambda-timeouts
-          destination: debugging-lambda-timeouts
-        - source: skills/specialized-skills/serverless-skills/deploying-custom-domain-rest-api
-          destination: deploying-custom-domain-rest-api
-        - source: skills/specialized-skills/serverless-skills/processing-s3-uploads-with-step-functions
-          destination: processing-s3-uploads-with-step-functions
-        - source: skills/specialized-skills/storage-skills/creating-data-lake-table
-          destination: creating-data-lake-table
-        - source: skills/specialized-skills/storage-skills/securing-s3-buckets
-          destination: securing-s3-buckets
-        - source: skills/specialized-skills/storage-skills/storing-and-querying-vectors
-          destination: storing-and-querying-vectors
-        - source: skills/specialized-skills/storage-skills/troubleshooting-efs
-          destination: troubleshooting-efs
-        - source: skills/specialized-skills/storage-skills/troubleshooting-s3-files
-          destination: troubleshooting-s3-files
-        - source: skills/specialized-skills/system-table-skills/querying-aws-cloudwatch
-          destination: querying-aws-cloudwatch
-        - source: skills/specialized-skills/system-table-skills/querying-aws-redshift
-          destination: querying-aws-redshift
-        - source: skills/specialized-skills/system-table-skills/querying-aws-s3
-          destination: querying-aws-s3
-        - source: skills/specialized-skills/system-table-skills/querying-aws-sagemaker-catalog
-          destination: querying-aws-sagemaker-catalog
+      mode: discovery
+      roots:
+        - path: skills/core-skills
+          exclude:
+            - aws-amplify
+            - aws-app-monetization
+            - aws-emulator
+            - aws-investigation
+        - path: skills/specialized-skills/analytics-skills
+          exclude:
+            - amazon-opensearch-memory
+            - authoring-mwaa-workflow
+            - debugging-mwaa-workflow
+            - managing-data-asset-access
+            - managing-data-catalog
+            - managing-glue-jobs
+            - migrate-to-amazon-mq-rabbitmq
+            - migrating-hive-tables-to-s3-tables
+            - testing-mwaa-workflow
+            - troubleshoot-spark-job
+            - upgrading-mwaa-environments
+        - path: skills/specialized-skills/aws-marketplace-skills
+          exclude:
+            - aws-marketplace-agentic-commerce
+        - path: skills/specialized-skills/customer-communications-skills
+        - path: skills/specialized-skills/database-skills
+          exclude:
+            - distributed-kv-caching
+            - odb-aws
+        - path: skills/specialized-skills/ec2-skills
+        - path: skills/specialized-skills/end-user-computing-skills
+          exclude:
+            - setting-up-workspaces-applications
+        - path: skills/specialized-skills/migration-and-modernization-skills
+        - path: skills/specialized-skills/networking-and-content-delivery-skills
+        - path: skills/specialized-skills/operations-skills
+          exclude:
+            - aws-user-notifications
+        - path: skills/specialized-skills/quantum-computing-skills
+        - path: skills/specialized-skills/resilience-skills
+        - path: skills/specialized-skills/security-and-identity-skills
+        - path: skills/specialized-skills/serverless-skills
+          exclude:
+            - aws-lambda-web-functions
+        - path: skills/specialized-skills/storage-skills
+        - path: skills/specialized-skills/system-table-skills
+          exclude:
+            - querying-aws-athena
+            - querying-aws-catalog
+            - querying-aws-sagemaker-unified-studio-system-tables
   - id: azure-skills
     url: https://github.com/microsoft/azure-skills.git
     sparse:
@@ -262,64 +94,8 @@ dependencies:
         App Service, storage, messaging, Kusto, Foundry, Entra, quotas,
         compliance and reliability.
     selection:
-      mode: explicit
-      include:
-        - source: skills/airunway-aks-setup
-          destination: airunway-aks-setup
-        - source: skills/appinsights-instrumentation
-          destination: appinsights-instrumentation
-        - source: skills/azure-ai
-          destination: azure-ai
-        - source: skills/azure-aigateway
-          destination: azure-aigateway
-        - source: skills/azure-app-onboard
-          destination: azure-app-onboard
-        - source: skills/azure-app-onboard-prereq
-          destination: azure-app-onboard-prereq
-        - source: skills/azure-appservice-deploy
-          destination: azure-appservice-deploy
-        - source: skills/azure-cloud-migrate
-          destination: azure-cloud-migrate
-        - source: skills/azure-compliance
-          destination: azure-compliance
-        - source: skills/azure-compute
-          destination: azure-compute
-        - source: skills/azure-deploy
-          destination: azure-deploy
-        - source: skills/azure-diagnostics
-          destination: azure-diagnostics
-        - source: skills/azure-enterprise-infra-planner
-          destination: azure-enterprise-infra-planner
-        - source: skills/azure-kubernetes
-          destination: azure-kubernetes
-        - source: skills/azure-kusto
-          destination: azure-kusto
-        - source: skills/azure-messaging
-          destination: azure-messaging
-        - source: skills/azure-prepare
-          destination: azure-prepare
-        - source: skills/azure-quotas
-          destination: azure-quotas
-        - source: skills/azure-reliability
-          destination: azure-reliability
-        - source: skills/azure-resource-lookup
-          destination: azure-resource-lookup
-        - source: skills/azure-resource-visualizer
-          destination: azure-resource-visualizer
-        - source: skills/azure-storage
-          destination: azure-storage
-        - source: skills/azure-upgrade
-          destination: azure-upgrade
-        - source: skills/azure-validate
-          destination: azure-validate
-        - source: skills/discover-azure-skills
-          destination: discover-azure-skills
-        - source: skills/entra-agent-id
-          destination: entra-agent-id
-        - source: skills/entra-app-registration
-          destination: entra-app-registration
-        - source: skills/microsoft-foundry
-          destination: microsoft-foundry
+      mode: discovery
+      root: skills
   - id: cloudflare-skills
     url: https://github.com/cloudflare/skills.git
     sparse:
@@ -331,44 +107,17 @@ dependencies:
         Sandbox, Cloudflare One, email, Turnstile, Next.js, performance and
         profiling.
     selection:
-      mode: explicit
-      include:
-        - source: skills/agents-sdk
-          destination: agents-sdk
-        - source: skills/basin
-          destination: basin
-        - source: skills/cf-cli
-          destination: cf-cli
-        - source: skills/cloudflare
-          destination: cloudflare
-        - source: skills/cloudflare-email-service
-          destination: cloudflare-email-service
-        - source: skills/cloudflare-one
-          destination: cloudflare-one
-        - source: skills/cloudflare-one-migrations
-          destination: cloudflare-one-migrations
-        - source: skills/durable-objects
-          destination: durable-objects
-        - source: skills/k2
-          destination: k2
-        - source: skills/nextjs-on-cloudflare
-          destination: nextjs-on-cloudflare
-        - source: skills/sandbox-migrate-to-next
-          destination: sandbox-migrate-to-next
-        - source: skills/sandbox-next
-          destination: sandbox-next
-        - source: skills/sandbox-stable
-          destination: sandbox-stable
-        - source: skills/turnstile-spin
-          destination: turnstile-spin
-        - source: skills/web-perf
-          destination: web-perf
-        - source: skills/workers-best-practices
-          destination: workers-best-practices
-        - source: skills/workers-profiling
-          destination: workers-profiling
-        - source: skills/wrangler
-          destination: wrangler
+      mode: discovery
+      roots:
+        - path: skills
+          exclude:
+            - artifacts
+            - cloudflare-app-bootstrap
+            - flagship
+            - frameworks-on-cloudflare
+            - gateway-workers
+            - programmable-flow-protection
+            - workers-development
   - id: datadog-pup
     url: https://github.com/DataDog/pup.git
     sparse:
@@ -379,32 +128,11 @@ dependencies:
         Use for Datadog via pup: logs, APM, monitors, debugger, Symbol DB,
         IDP, docs, flaky tests, PR triage, issues and API code.
     selection:
-      mode: explicit
-      include:
-        - source: skills/dd-apm
-          destination: dd-apm
-        - source: skills/dd-code-generation
-          destination: dd-code-generation
-        - source: skills/dd-debugger
-          destination: dd-debugger
-        - source: skills/dd-docs
-          destination: dd-docs
-        - source: skills/dd-file-issue
-          destination: dd-file-issue
-        - source: skills/dd-idp
-          destination: dd-idp
-        - source: skills/dd-logs
-          destination: dd-logs
-        - source: skills/dd-monitors
-          destination: dd-monitors
-        - source: skills/dd-pup
-          destination: dd-pup
-        - source: skills/dd-symdb
-          destination: dd-symdb
-        - source: skills/dd-triage-flaky-test
-          destination: dd-triage-flaky-test
-        - source: skills/dd-unblock-pr
-          destination: dd-unblock-pr
+      mode: discovery
+      roots:
+        - path: skills
+          exclude:
+            - dd-inference-benchmarks
   - id: deburr
     url: https://github.com/kellen-miller/deburr.git
     ref: main
@@ -426,198 +154,8 @@ dependencies:
         Sheets, Slides, Chat, Meet, Forms, Tasks, Keep, Classroom, Apps Script
         and admin reports.
     selection:
-      mode: explicit
-      include:
-        - source: skills/gws-admin-reports
-          destination: gws-admin-reports
-        - source: skills/gws-calendar
-          destination: gws-calendar
-        - source: skills/gws-calendar-agenda
-          destination: gws-calendar-agenda
-        - source: skills/gws-calendar-insert
-          destination: gws-calendar-insert
-        - source: skills/gws-chat
-          destination: gws-chat
-        - source: skills/gws-chat-send
-          destination: gws-chat-send
-        - source: skills/gws-classroom
-          destination: gws-classroom
-        - source: skills/gws-docs
-          destination: gws-docs
-        - source: skills/gws-docs-write
-          destination: gws-docs-write
-        - source: skills/gws-drive
-          destination: gws-drive
-        - source: skills/gws-drive-upload
-          destination: gws-drive-upload
-        - source: skills/gws-events
-          destination: gws-events
-        - source: skills/gws-events-renew
-          destination: gws-events-renew
-        - source: skills/gws-events-subscribe
-          destination: gws-events-subscribe
-        - source: skills/gws-forms
-          destination: gws-forms
-        - source: skills/gws-gmail
-          destination: gws-gmail
-        - source: skills/gws-gmail-forward
-          destination: gws-gmail-forward
-        - source: skills/gws-gmail-read
-          destination: gws-gmail-read
-        - source: skills/gws-gmail-reply
-          destination: gws-gmail-reply
-        - source: skills/gws-gmail-reply-all
-          destination: gws-gmail-reply-all
-        - source: skills/gws-gmail-send
-          destination: gws-gmail-send
-        - source: skills/gws-gmail-triage
-          destination: gws-gmail-triage
-        - source: skills/gws-gmail-watch
-          destination: gws-gmail-watch
-        - source: skills/gws-keep
-          destination: gws-keep
-        - source: skills/gws-meet
-          destination: gws-meet
-        - source: skills/gws-modelarmor
-          destination: gws-modelarmor
-        - source: skills/gws-modelarmor-create-template
-          destination: gws-modelarmor-create-template
-        - source: skills/gws-modelarmor-sanitize-prompt
-          destination: gws-modelarmor-sanitize-prompt
-        - source: skills/gws-modelarmor-sanitize-response
-          destination: gws-modelarmor-sanitize-response
-        - source: skills/gws-people
-          destination: gws-people
-        - source: skills/gws-script
-          destination: gws-script
-        - source: skills/gws-script-push
-          destination: gws-script-push
-        - source: skills/gws-shared
-          destination: gws-shared
-        - source: skills/gws-sheets
-          destination: gws-sheets
-        - source: skills/gws-sheets-append
-          destination: gws-sheets-append
-        - source: skills/gws-sheets-read
-          destination: gws-sheets-read
-        - source: skills/gws-slides
-          destination: gws-slides
-        - source: skills/gws-tasks
-          destination: gws-tasks
-        - source: skills/gws-workflow
-          destination: gws-workflow
-        - source: skills/gws-workflow-email-to-task
-          destination: gws-workflow-email-to-task
-        - source: skills/gws-workflow-file-announce
-          destination: gws-workflow-file-announce
-        - source: skills/gws-workflow-meeting-prep
-          destination: gws-workflow-meeting-prep
-        - source: skills/gws-workflow-standup-report
-          destination: gws-workflow-standup-report
-        - source: skills/gws-workflow-weekly-digest
-          destination: gws-workflow-weekly-digest
-        - source: skills/persona-content-creator
-          destination: persona-content-creator
-        - source: skills/persona-customer-support
-          destination: persona-customer-support
-        - source: skills/persona-event-coordinator
-          destination: persona-event-coordinator
-        - source: skills/persona-exec-assistant
-          destination: persona-exec-assistant
-        - source: skills/persona-hr-coordinator
-          destination: persona-hr-coordinator
-        - source: skills/persona-it-admin
-          destination: persona-it-admin
-        - source: skills/persona-project-manager
-          destination: persona-project-manager
-        - source: skills/persona-researcher
-          destination: persona-researcher
-        - source: skills/persona-sales-ops
-          destination: persona-sales-ops
-        - source: skills/persona-team-lead
-          destination: persona-team-lead
-        - source: skills/recipe-backup-sheet-as-csv
-          destination: recipe-backup-sheet-as-csv
-        - source: skills/recipe-batch-invite-to-event
-          destination: recipe-batch-invite-to-event
-        - source: skills/recipe-block-focus-time
-          destination: recipe-block-focus-time
-        - source: skills/recipe-bulk-download-folder
-          destination: recipe-bulk-download-folder
-        - source: skills/recipe-collect-form-responses
-          destination: recipe-collect-form-responses
-        - source: skills/recipe-compare-sheet-tabs
-          destination: recipe-compare-sheet-tabs
-        - source: skills/recipe-copy-sheet-for-new-month
-          destination: recipe-copy-sheet-for-new-month
-        - source: skills/recipe-create-classroom-course
-          destination: recipe-create-classroom-course
-        - source: skills/recipe-create-doc-from-template
-          destination: recipe-create-doc-from-template
-        - source: skills/recipe-create-events-from-sheet
-          destination: recipe-create-events-from-sheet
-        - source: skills/recipe-create-expense-tracker
-          destination: recipe-create-expense-tracker
-        - source: skills/recipe-create-feedback-form
-          destination: recipe-create-feedback-form
-        - source: skills/recipe-create-gmail-filter
-          destination: recipe-create-gmail-filter
-        - source: skills/recipe-create-meet-space
-          destination: recipe-create-meet-space
-        - source: skills/recipe-create-presentation
-          destination: recipe-create-presentation
-        - source: skills/recipe-create-shared-drive
-          destination: recipe-create-shared-drive
-        - source: skills/recipe-create-task-list
-          destination: recipe-create-task-list
-        - source: skills/recipe-create-vacation-responder
-          destination: recipe-create-vacation-responder
-        - source: skills/recipe-draft-email-from-doc
-          destination: recipe-draft-email-from-doc
-        - source: skills/recipe-email-drive-link
-          destination: recipe-email-drive-link
-        - source: skills/recipe-find-free-time
-          destination: recipe-find-free-time
-        - source: skills/recipe-find-large-files
-          destination: recipe-find-large-files
-        - source: skills/recipe-forward-labeled-emails
-          destination: recipe-forward-labeled-emails
-        - source: skills/recipe-generate-report-from-sheet
-          destination: recipe-generate-report-from-sheet
-        - source: skills/recipe-label-and-archive-emails
-          destination: recipe-label-and-archive-emails
-        - source: skills/recipe-log-deal-update
-          destination: recipe-log-deal-update
-        - source: skills/recipe-organize-drive-folder
-          destination: recipe-organize-drive-folder
-        - source: skills/recipe-plan-weekly-schedule
-          destination: recipe-plan-weekly-schedule
-        - source: skills/recipe-post-mortem-setup
-          destination: recipe-post-mortem-setup
-        - source: skills/recipe-reschedule-meeting
-          destination: recipe-reschedule-meeting
-        - source: skills/recipe-review-meet-participants
-          destination: recipe-review-meet-participants
-        - source: skills/recipe-review-overdue-tasks
-          destination: recipe-review-overdue-tasks
-        - source: skills/recipe-save-email-attachments
-          destination: recipe-save-email-attachments
-        - source: skills/recipe-save-email-to-doc
-          destination: recipe-save-email-to-doc
-        - source: skills/recipe-schedule-recurring-event
-          destination: recipe-schedule-recurring-event
-        - source: skills/recipe-send-team-announcement
-          destination: recipe-send-team-announcement
-        - source: skills/recipe-share-doc-and-notify
-          destination: recipe-share-doc-and-notify
-        - source: skills/recipe-share-event-materials
-          destination: recipe-share-event-materials
-        - source: skills/recipe-share-folder-with-team
-          destination: recipe-share-folder-with-team
-        - source: skills/recipe-sync-contacts-to-sheet
-          destination: recipe-sync-contacts-to-sheet
-        - source: skills/recipe-watch-drive-changes
-          destination: recipe-watch-drive-changes
+      mode: discovery
+      root: skills
   - id: grafana-gcx
     url: https://github.com/grafana/gcx.git
     sparse:
@@ -628,56 +166,14 @@ dependencies:
         Use for Grafana via gcx: dashboards, alerts, SLOs, synthetic checks,
         on-call triage, entity graphs and agent observability.
     selection:
-      mode: explicit
-      include:
-        - source: claude-plugin/skills/agento11y
-          destination: agento11y
-        - source: claude-plugin/skills/agento11y-instrument
-          destination: agento11y-instrument
-        - source: claude-plugin/skills/agento11y-prod-setup
-          destination: agento11y-prod-setup
-        - source: claude-plugin/skills/agento11y-test-starter
-          destination: agento11y-test-starter
-        - source: claude-plugin/skills/create-dashboard
-          destination: create-dashboard
-        - source: claude-plugin/skills/debug-with-grafana
-          destination: debug-with-grafana
-        - source: claude-plugin/skills/diagnose-entity-graph
-          destination: diagnose-entity-graph
-        - source: claude-plugin/skills/gcx
-          destination: gcx
-        - source: claude-plugin/skills/gcx-demo
-          destination: gcx-demo
-        - source: claude-plugin/skills/gcx-observability
-          destination: gcx-observability
-        - source: claude-plugin/skills/generate-resource-stubs
-          destination: generate-resource-stubs
-        - source: claude-plugin/skills/import-dashboards
-          destination: import-dashboards
-        - source: claude-plugin/skills/investigate-alert
-          destination: investigate-alert
-        - source: claude-plugin/skills/manage-dashboards
-          destination: manage-dashboards
-        - source: claude-plugin/skills/oncall-triage
-          destination: oncall-triage
-        - source: claude-plugin/skills/scaffold-project
-          destination: scaffold-project
-        - source: claude-plugin/skills/setup-gcx
-          destination: setup-gcx
-        - source: claude-plugin/skills/slo-check-status
-          destination: slo-check-status
-        - source: claude-plugin/skills/slo-investigate
-          destination: slo-investigate
-        - source: claude-plugin/skills/slo-manage
-          destination: slo-manage
-        - source: claude-plugin/skills/slo-optimize
-          destination: slo-optimize
-        - source: claude-plugin/skills/synth-check-status
-          destination: synth-check-status
-        - source: claude-plugin/skills/synth-investigate-check
-          destination: synth-investigate-check
-        - source: claude-plugin/skills/synth-manage-checks
-          destination: synth-manage-checks
+      mode: discovery
+      roots:
+        - path: claude-plugin/skills
+          exclude:
+            - error-tracking
+            - grafana-pages
+            - kg-tune-insights
+            - map-source-code
   - id: mattpocock-skills
     url: https://github.com/mattpocock/skills.git
     sparse:
@@ -741,82 +237,6 @@ dependencies:
       include:
         - source: skills/openfga
           destination: openfga
-  - id: redpanda-skills
-    url: https://github.com/redpanda-data/skills.git
-    sparse:
-      - skills
-    router:
-      name: redpanda-skills
-      description: >-
-        Use for Redpanda: rpk, Streaming and Admin API, Connect pipelines and
-        CDC, SQL, Agentic Data Plane, Cloud BYOC, Dedicated and Serverless.
-    selection:
-      mode: explicit
-      include:
-        - source: skills/adp
-          destination: adp
-        - source: skills/cloud-byoc
-          destination: cloud-byoc
-        - source: skills/cloud-dedicated
-          destination: cloud-dedicated
-        - source: skills/cloud-serverless
-          destination: cloud-serverless
-        - source: skills/connect
-          destination: connect
-        - source: skills/connect-cdc-dynamodb
-          destination: connect-cdc-dynamodb
-        - source: skills/connect-cdc-mongodb
-          destination: connect-cdc-mongodb
-        - source: skills/connect-cdc-mysql
-          destination: connect-cdc-mysql
-        - source: skills/connect-cdc-oracle
-          destination: connect-cdc-oracle
-        - source: skills/connect-cdc-postgres
-          destination: connect-cdc-postgres
-        - source: skills/connect-cdc-salesforce
-          destination: connect-cdc-salesforce
-        - source: skills/connect-cdc-spanner
-          destination: connect-cdc-spanner
-        - source: skills/connect-cdc-sqlserver
-          destination: connect-cdc-sqlserver
-        - source: skills/connect-cdc-tigerbeetle
-          destination: connect-cdc-tigerbeetle
-        - source: skills/connect-debugging
-          destination: connect-debugging
-        - source: skills/rpk
-          destination: rpk
-        - source: skills/rpk-cloud
-          destination: rpk-cloud
-        - source: skills/rpk-cluster
-          destination: rpk-cluster
-        - source: skills/rpk-debug
-          destination: rpk-debug
-        - source: skills/rpk-group
-          destination: rpk-group
-        - source: skills/rpk-redpanda
-          destination: rpk-redpanda
-        - source: skills/rpk-registry
-          destination: rpk-registry
-        - source: skills/rpk-security
-          destination: rpk-security
-        - source: skills/rpk-topic
-          destination: rpk-topic
-        - source: skills/rpk-transform
-          destination: rpk-transform
-        - source: skills/sql
-          destination: sql
-        - source: skills/sql-admin-api
-          destination: sql-admin-api
-        - source: skills/sql-debugging
-          destination: sql-debugging
-        - source: skills/sql-federated-queries
-          destination: sql-federated-queries
-        - source: skills/streaming
-          destination: streaming
-        - source: skills/streaming-admin-api
-          destination: streaming-admin-api
-        - source: skills/streaming-debugging
-          destination: streaming-debugging
   - id: superpowers
     url: https://github.com/obra/superpowers.git
     sparse:

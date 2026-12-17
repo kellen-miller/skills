@@ -117,7 +117,6 @@ fn public_manifest_contains_only_reviewed_public_dependencies() {
         "mattpocock-skills",
         "aws-agent-toolkit",
         "azure-skills",
-        "redpanda-skills",
         "grafana-gcx",
         "anneal",
         "unsafe-rust",

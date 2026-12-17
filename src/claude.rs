@@ -1,7 +1,7 @@
 use crate::{
     generation::set_skill_name,
-    lock::sync_lock,
-    manifest::{Manifest, top_level_names},
+    lock::{read_sync_lock, sync_lock},
+    manifest::Manifest,
     tree::{copy_skill_tree, directory_names, trees_equal},
 };
 use anyhow::{Context, Result, ensure};
@@ -28,8 +28,21 @@ pub(crate) fn install_claude(
     dry_run: bool,
     out: &mut dyn Write,
 ) -> Result<()> {
-    let _lock = sync_lock(root)?;
-    let plan = stage_claude_install(root, manifest, target)?;
+    let mut lock = sync_lock(root)?;
+    // The last sync recorded which `_managed` folders each dependency installed.
+    let synced = read_sync_lock(&mut lock)?;
+    let hidden: BTreeSet<String> = synced
+        .dependencies
+        .into_iter()
+        .filter(|resolved| {
+            manifest
+                .dependencies
+                .iter()
+                .any(|dependency| dependency.id == resolved.id && !dependency.claude)
+        })
+        .flat_map(|resolved| resolved.destinations)
+        .collect();
+    let plan = stage_claude_install(root, manifest, &hidden, target)?;
     let owned_path = target.join(".skillctl-owned");
     for name in plan
         .changed
@@ -85,13 +98,12 @@ pub(crate) fn install_claude(
     Ok(())
 }
 
-fn stage_claude_install(root: &Path, manifest: &Manifest, target: &Path) -> Result<ClaudePlan> {
-    let hidden: BTreeSet<_> = manifest
-        .dependencies
-        .iter()
-        .filter(|dependency| !dependency.claude)
-        .flat_map(top_level_names)
-        .collect();
+fn stage_claude_install(
+    root: &Path,
+    manifest: &Manifest,
+    hidden: &BTreeSet<String>,
+    target: &Path,
+) -> Result<ClaudePlan> {
     let mut sources: BTreeMap<_, _> = manifest
         .durable_roots
         .iter()
