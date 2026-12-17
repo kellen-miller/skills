@@ -215,7 +215,9 @@ skillctl sync --describe-command "$PWD/scripts/describe-router"
 
 Set `DESCRIBE_MODEL` to use a different model. The `Router descriptions`
 workflow runs the same script weekly and whenever `deps.yaml` changes on
-`main`, then opens a pull request with the new wording.
+`main`. When a description changes, it pushes a `chore/router-descriptions`
+branch and links a pull request to open from the run summary; `main` only
+takes reviewed pull requests, so nothing lands without you.
 
 Where there is no `deps.local.yaml`, such as CI, add `--publish-descriptions`
 to store the answers in the committed `router-descriptions.yaml` instead. The
