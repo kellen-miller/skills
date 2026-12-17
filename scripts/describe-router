@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Describe command for `skillctl sync --describe-command`: reads the prompt on
+# standard input and prints one sentence from a small model on OpenRouter.
+set -euo pipefail
+
+: "${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY to an OpenRouter API key}"
+model="${DESCRIBE_MODEL:-meta-llama/llama-3.1-8b-instruct}"
+
+# Only route to providers that do not keep or train on prompts: a local overlay
+# can describe skills from private repositories.
+request="$(jq --raw-input --slurp --arg model "$model" '{
+  model: $model,
+  temperature: 0,
+  max_tokens: 120,
+  provider: {data_collection: "deny"},
+  messages: [{role: "user", content: .}]
+}')"
+
+response="$(curl --silent --show-error --fail-with-body --max-time 60 \
+  https://openrouter.ai/api/v1/chat/completions \
+  --header "Authorization: Bearer ${OPENROUTER_API_KEY}" \
+  --header "Content-Type: application/json" \
+  --data "$request")"
+
+jq --exit-status --raw-output '.choices[0].message.content' <<<"$response"
