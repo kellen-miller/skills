@@ -4,7 +4,7 @@
 set -euo pipefail
 
 : "${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY to an OpenRouter API key}"
-model="${DESCRIBE_MODEL:-meta-llama/llama-3.1-8b-instruct}"
+model="${DESCRIBE_MODEL:-openai/gpt-6-luna}"
 
 # Only route to providers that do not keep or train on prompts: a local overlay
 # can describe skills from private repositories.
