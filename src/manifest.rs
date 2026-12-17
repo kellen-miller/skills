@@ -61,8 +61,15 @@ pub struct Mapping {
 #[serde(deny_unknown_fields)]
 pub struct Router {
     pub name: String,
+    /// Empty for a router `skillctl` added itself; the sync fills it in.
     pub description: String,
+    /// The router applies only when the dependency selects more skills than this.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub after: Option<u32>,
 }
+
+/// Skills a discovery dependency may install directly before `skillctl` routes it.
+const DEFAULT_ROUTER_AFTER: u32 = 5;
 
 /// Validate both manifests before acquiring repositories or publishing output.
 ///
@@ -73,18 +80,56 @@ pub struct Router {
 pub fn load_manifest(root: &Path) -> Result<Manifest> {
     let base = read_manifest_mapping(
         &root.join("deps.yaml"),
-        &["version", "dependencies"],
+        &["version", "defaults", "dependencies"],
         &["version", "dependencies"],
     )?;
     ensure!(version_one(&base["version"]), "deps.yaml version must be 1");
+    let overlay_path = root.join("deps.local.yaml");
+    let overlay = if overlay_path
+        .try_exists()
+        .context("cannot read deps.local.yaml")?
+    {
+        let overlay = read_manifest_mapping(
+            &overlay_path,
+            &["version", "defaults", "add", "extend", "remove"],
+            &["version"],
+        )?;
+        ensure!(
+            version_one(&overlay["version"]),
+            "deps.local.yaml version must be 1"
+        );
+        Some(overlay)
+    } else {
+        None
+    };
+
+    // The overlay's default wins, so one machine can change the threshold for every dependency.
+    let mut router_after = Some(DEFAULT_ROUTER_AFTER);
+    for (name, mapping) in [
+        ("deps.yaml", Some(&base)),
+        ("deps.local.yaml", overlay.as_ref()),
+    ] {
+        if let Some(raw) = mapping.and_then(|mapping| mapping.get("defaults")) {
+            let context = format!("{name}.defaults");
+            let defaults = manifest_mapping(raw, &context, &["router_after"], &[])?;
+            if let Some(raw) = defaults.get("router_after") {
+                router_after = normalize_router_after(raw, &format!("{context}.router_after"))?;
+            }
+        }
+    }
+
     let raw = base["dependencies"]
         .as_sequence()
         .context("deps.yaml dependencies must be a list")?;
     let mut manifest = Manifest::default();
     let mut base_ids = HashSet::new();
     for (index, raw) in raw.iter().enumerate() {
-        let dependency =
-            normalize_dependency(raw, &format!("deps.yaml.dependencies[{index}]"), true)?;
+        let dependency = normalize_dependency(
+            raw,
+            &format!("deps.yaml.dependencies[{index}]"),
+            true,
+            router_after,
+        )?;
         ensure!(
             base_ids.insert(dependency.id.clone()),
             "deps.yaml contains duplicate dependency IDs"
@@ -92,7 +137,10 @@ pub fn load_manifest(root: &Path) -> Result<Manifest> {
         manifest.dependencies.push(dependency);
     }
 
-    apply_overlay(root, &mut manifest, &base_ids)?;
+    if let Some(overlay) = &overlay {
+        apply_overlay(overlay, &mut manifest, &base_ids, router_after)?;
+    }
+
     collect_authored_roots(root, &mut manifest)?;
     validate_destinations(&manifest)?;
     Ok(manifest)
@@ -104,26 +152,14 @@ struct OverlaySections {
     removals: Vec<Value>,
 }
 
-fn apply_overlay(root: &Path, manifest: &mut Manifest, base_ids: &HashSet<String>) -> Result<()> {
-    let overlay_path = root.join("deps.local.yaml");
-    if !overlay_path
-        .try_exists()
-        .context("cannot read deps.local.yaml")?
-    {
-        return Ok(());
-    }
-
-    let overlay = read_manifest_mapping(
-        &overlay_path,
-        &["version", "add", "extend", "remove"],
-        &["version"],
-    )?;
-    ensure!(
-        version_one(&overlay["version"]),
-        "deps.local.yaml version must be 1"
-    );
-    let sections = overlay_sections(&overlay)?;
-    add_dependencies(manifest, &sections.additions)?;
+fn apply_overlay(
+    overlay: &YamlMapping,
+    manifest: &mut Manifest,
+    base_ids: &HashSet<String>,
+    router_after: Option<u32>,
+) -> Result<()> {
+    let sections = overlay_sections(overlay)?;
+    add_dependencies(manifest, &sections.additions, router_after)?;
 
     let by_id = manifest
         .dependencies
@@ -153,14 +189,23 @@ fn overlay_sections(overlay: &YamlMapping) -> Result<OverlaySections> {
     })
 }
 
-fn add_dependencies(manifest: &mut Manifest, additions: &[Value]) -> Result<()> {
+fn add_dependencies(
+    manifest: &mut Manifest,
+    additions: &[Value],
+    router_after: Option<u32>,
+) -> Result<()> {
     let mut ids: HashSet<_> = manifest
         .dependencies
         .iter()
         .map(|dependency| dependency.id.clone())
         .collect();
     for (index, raw) in additions.iter().enumerate() {
-        let addition = normalize_dependency(raw, &format!("deps.local.yaml.add[{index}]"), false)?;
+        let addition = normalize_dependency(
+            raw,
+            &format!("deps.local.yaml.add[{index}]"),
+            false,
+            router_after,
+        )?;
         ensure!(
             ids.insert(addition.id.clone()),
             "deps.local.yaml add redefines dependency {}",
@@ -439,7 +484,25 @@ fn normalize_include(raw: &Value, context: &str) -> Result<Vec<Mapping>> {
     Ok(result)
 }
 
-fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Dependency> {
+/// Read a routing threshold: a count of at least 1, or `false` for never.
+fn normalize_router_after(raw: &Value, context: &str) -> Result<Option<u32>> {
+    if raw.as_bool() == Some(false) {
+        return Ok(None);
+    }
+
+    raw.as_u64()
+        .and_then(|after| u32::try_from(after).ok())
+        .filter(|after| *after >= 1)
+        .map(Some)
+        .with_context(|| format!("{context} must be a positive integer or false"))
+}
+
+fn normalize_dependency(
+    raw: &Value,
+    context: &str,
+    base: bool,
+    default_router_after: Option<u32>,
+) -> Result<Dependency> {
     let item = manifest_mapping(
         raw,
         context,
@@ -452,6 +515,7 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
             "selection",
             "claude",
             "router",
+            "router_after",
         ],
         &["id", "selection"],
     )?;
@@ -536,7 +600,7 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
         let router = manifest_mapping(
             raw_router,
             &format!("{context}.router"),
-            &["name", "description"],
+            &["name", "description", "after"],
             &["name", "description"],
         )?;
         let description = router["description"]
@@ -546,10 +610,43 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
         dependency.router = Some(Router {
             name: normalized_name(&router["name"], &format!("{context}.router.name"))?,
             description: description.split_whitespace().collect::<Vec<_>>().join(" "),
+            after: match router.get("after") {
+                Some(raw) => Some(
+                    raw.as_u64()
+                        .and_then(|after| u32::try_from(after).ok())
+                        .filter(|after| *after >= 1)
+                        .with_context(|| {
+                            format!("{context}.router.after must be a positive integer")
+                        })?,
+                ),
+                None => None,
+            },
         });
     }
 
     dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
+    let discovers_unrouted =
+        dependency.selection.mode == "discovery" && dependency.router.is_none();
+    let router_after = match item.get("router_after") {
+        Some(raw) => {
+            ensure!(
+                discovers_unrouted,
+                "{context}.router_after needs discovery selection and no router block; use router.after"
+            );
+            normalize_router_after(raw, &format!("{context}.router_after"))?
+        }
+        None => default_router_after,
+    };
+    // Discovery can grow without a manifest change, so it gets a router once it passes the
+    // threshold. The empty description marks it as generated.
+    if discovers_unrouted && let Some(after) = router_after {
+        dependency.router = Some(Router {
+            name: dependency.id.clone(),
+            description: String::new(),
+            after: Some(after),
+        });
+    }
+
     Ok(dependency)
 }
 
@@ -662,21 +759,25 @@ fn normalize_selection(raw: &Value, context: &str, sparse: &[String]) -> Result<
     Ok(selection)
 }
 
+/// Every top-level folder the dependency may install, known before its repository is read.
 fn top_level_names(dependency: &Dependency) -> Vec<String> {
+    let mut names = Vec::new();
     if let Some(router) = &dependency.router {
-        return vec![router.name.clone()];
+        names.push(router.name.clone());
+        // A router with a threshold may not apply, leaving the skills at the top level.
+        if router.after.is_none() {
+            return names;
+        }
     }
 
-    if dependency.selection.mode == "explicit" {
-        return dependency
+    names.extend(
+        dependency
             .selection
             .include
             .iter()
-            .map(|mapping| mapping.destination.clone())
-            .collect();
-    }
-
-    Vec::new()
+            .map(|mapping| mapping.destination.clone()),
+    );
+    names
 }
 
 /// Preserve YAML 1.1 booleans without coercing quoted or explicitly tagged strings.

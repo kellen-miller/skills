@@ -5,6 +5,7 @@ target/
 # Ignore legacy state files; new runs store state in .skillctl.lock.
 .skillctl-state.json*
 deps.local.yaml
+router-descriptions.local.yaml
 
 .venv/
 __pycache__/

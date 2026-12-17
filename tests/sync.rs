@@ -797,6 +797,81 @@ fn claude_dry_run_preserves_files_and_hidden_dependency_removes_owned_skill() ->
 }
 
 #[test]
+fn discovery_is_routed_past_its_threshold_and_described() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.dependency["selection"] = json!({"mode": "discovery", "root": "skills"});
+    f.dependency["router_after"] = json!(1);
+    f.manifest()?;
+    assert!(!f.sync()?.contains("NOTE"));
+    assert!(f.installed().is_file());
+
+    write(
+        f.source.join("skills/beta/SKILL.md"),
+        "---\nname: beta\ndescription: Second fixture skill.\n---\n",
+    )?;
+    f.commit()?;
+    assert!(
+        f.sync()?
+            .contains("NOTE example: router description is missing")
+    );
+    absent(f.root.join("_managed/alpha"))?;
+    assert!(
+        f.root
+            .join("_managed/example/skills/beta/GUIDE.md")
+            .is_file()
+    );
+    let router = f.root.join("_managed/example/SKILL.md");
+    assert!(
+        fs::read_to_string(&router)
+            .unwrap()
+            .contains("Use for example: alpha, beta.")
+    );
+
+    let describe = "cat >/dev/null; echo '  \"Use for   fixture things.\"  '";
+    let output = f.run("sync", &["--describe-command", describe])?;
+    success(&output);
+    assert!(String::from_utf8_lossy(&output.stdout).contains("DESCRIBE example"));
+    assert!(
+        fs::read_to_string(&router)
+            .unwrap()
+            .contains("Use for fixture things.")
+    );
+    assert!(
+        fs::read_to_string(f.root.join("router-descriptions.local.yaml"))
+            .unwrap()
+            .contains("Use for fixture things.")
+    );
+
+    // The same skill set reuses the stored description without running the command.
+    let output = f.run("sync", &["--describe-command", "exit 1"])?;
+    success(&output);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(!stdout.contains("WARN") && !stdout.contains("NOTE"));
+
+    // A failing command keeps the older description when the skill set changes.
+    write(
+        f.source.join("skills/gamma/SKILL.md"),
+        "---\nname: gamma\n---\n",
+    )?;
+    f.commit()?;
+    let output = f.run("sync", &["--describe-command", "echo broken >&2; exit 1"])?;
+    success(&output);
+    assert!(String::from_utf8_lossy(&output.stdout).contains("WARN example:"));
+    assert!(
+        f.root
+            .join("_managed/example/skills/gamma/GUIDE.md")
+            .is_file()
+    );
+    assert!(
+        fs::read_to_string(&router)
+            .unwrap()
+            .contains("Use for fixture things.")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn hidden_discovery_dependency_without_router_stays_out_of_claude() -> Result<()> {
     let mut f = Fixture::new()?;
     f.dependency["selection"] = json!({"mode": "discovery", "root": "skills", "prefix": "x-"});

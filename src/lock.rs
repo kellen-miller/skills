@@ -3,6 +3,7 @@ use anyhow::{Context, Result, bail};
 use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     path::Path,
@@ -33,6 +34,9 @@ pub(crate) struct GenerationInputs {
     pub generator: String,
     pub durable_roots: Vec<String>,
     pub dependencies: Vec<DependencyInput>,
+    /// Descriptions the sync filled in for routers that have none in the manifest.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
+    pub router_descriptions: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

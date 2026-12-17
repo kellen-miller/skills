@@ -29,6 +29,10 @@ enum Commands {
         dry_run: bool,
         #[arg(long)]
         no_claude: bool,
+        /// Shell command that writes descriptions for routers skillctl added: it reads a
+        /// prompt on standard input and prints one sentence.
+        #[arg(long)]
+        describe_command: Option<String>,
         #[arg(long)]
         root: Option<PathBuf>,
         #[arg(long)]
@@ -58,24 +62,32 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
-    let (root, target, dry_run, run_sync, no_claude) = match cli.command {
+    let (root, target, dry_run, run_sync, no_claude, describe_command) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
             dry_run,
             no_claude,
+            describe_command,
             root,
             claude_target,
-        } => (root, claude_target, dry_run, true, no_claude),
+        } => (
+            root,
+            claude_target,
+            dry_run,
+            true,
+            no_claude,
+            describe_command,
+        ),
         Commands::InstallClaude {
             dry_run,
             root,
             claude_target,
-        } => (root, claude_target, dry_run, false, false),
+        } => (root, claude_target, dry_run, false, false, None),
     };
     let root = discover_root(root.as_deref(), &home)?;
     let manifest = load_manifest(&root)?;
     if run_sync {
-        sync(&root, &manifest, dry_run, out)?;
+        sync(&root, &manifest, dry_run, describe_command.as_deref(), out)?;
     }
 
     if !no_claude {

@@ -108,6 +108,31 @@ pub fn set_skill_name(dir: &Path, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Read a skill document's frontmatter description as one line, empty when it has none.
+///
+/// # Errors
+///
+/// Returns an error when the frontmatter pattern is invalid.
+pub fn skill_summary(content: &[u8]) -> Result<String> {
+    let frontmatter = compiled_regex(&FRONTMATTER, "frontmatter")?;
+    let mut summary = String::new();
+    if let Some(captures) = frontmatter.captures(content)
+        && let Ok(metadata) = serde_yaml_ng::from_slice::<serde_yaml_ng::Value>(&captures[1])
+        && let Some(description) = metadata.get("description")
+    {
+        match description {
+            serde_yaml_ng::Value::String(text) => summary = text.clone(),
+            serde_yaml_ng::Value::Bool(true) => summary = "true".to_owned(),
+            serde_yaml_ng::Value::Number(number) if number.as_f64() != Some(0.0) => {
+                summary = number.to_string();
+            }
+            _ => {}
+        }
+    }
+
+    Ok(summary.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 #[derive(Serialize)]
 struct RouterEntry {
     name: String,
@@ -128,30 +153,12 @@ struct RouterIndex<'a> {
 /// Returns an error when a member guide is missing, frontmatter is invalid,
 /// templates cannot render, or generated pages cannot be written.
 pub fn write_router(dir: &Path, router: &Router, members: &[String]) -> Result<()> {
-    let frontmatter = compiled_regex(&FRONTMATTER, "frontmatter")?;
     let mut names = members.to_owned();
     names.sort();
     let mut entries = Vec::new();
     let mut size = 0;
     for name in names {
-        let content = fs::read(dir.join("skills").join(&name).join("GUIDE.md"))?;
-        let mut summary = String::new();
-        if let Some(captures) = frontmatter.captures(&content)
-            && let Ok(metadata) = serde_yaml_ng::from_slice::<serde_yaml_ng::Value>(&captures[1])
-            && let Some(description) = metadata.get("description")
-        {
-            match description {
-                serde_yaml_ng::Value::String(text) => summary = text.clone(),
-                serde_yaml_ng::Value::Bool(true) => summary = "true".to_owned(),
-                serde_yaml_ng::Value::Number(number) if number.as_f64() != Some(0.0) => {
-                    summary = number.to_string()
-                }
-                _ => {}
-            }
-
-            summary = summary.split_whitespace().collect::<Vec<_>>().join(" ");
-        }
-
+        let summary = skill_summary(&fs::read(dir.join("skills").join(&name).join("GUIDE.md"))?)?;
         size += format!("- `{name}` (`skills/{name}/GUIDE.md`)")
             .chars()
             .count()

@@ -157,6 +157,53 @@ index of the collection and reads the one guide it needs. Write the description
 to cover everything the collection handles, because that is all the agent sees
 up front. Routed skills cannot be invoked directly by name.
 
+Add `after` to a router to hold it back until the collection outgrows that
+count: with `after: 10`, ten skills install directly and the eleventh puts all
+of them behind the router.
+
+#### Automatic routers
+
+Discovery can grow without anyone touching the manifest, so a discovery entry
+with no `router` gets one automatically once it finds more than five skills.
+The router is named after the entry's `id`. Change the threshold for every
+entry under `defaults`, or for one entry with `router_after`; `false` turns it
+off:
+
+```yaml
+version: 1
+defaults:
+  router_after: 8        # default 5
+dependencies:
+  - id: example-collection
+    url: https://github.com/example/agent-skills.git
+    router_after: false  # never route this one
+    selection:
+      mode: discovery
+      root: skills
+```
+
+`defaults` in `deps.local.yaml` overrides `deps.yaml`. Explicit entries are
+never routed automatically, because their size only changes when you edit
+them.
+
+Crossing the threshold changes how the skills are reached: they stop being
+top-level skills and can no longer be invoked by name.
+
+An automatic router has no written description, so the sync builds one from the
+skill names and prints a `NOTE`. For a better one, give the sync a command that
+runs a small model:
+
+```sh
+skillctl sync --describe-command 'your-model-cli'
+```
+
+The command receives a prompt on standard input, listing each skill's name and
+description, and prints one sentence. The answer is stored in the git-ignored
+`router-descriptions.local.yaml` and reused until that entry's skills change,
+so the model runs only when a collection changes. If the command fails, the
+sync keeps the previous description and prints a `WARN`. A `router` block you
+write yourself is never replaced.
+
 ### Keeping a dependency out of Claude Code
 
 Set `claude: false` on an entry to sync its skills without copying them into
