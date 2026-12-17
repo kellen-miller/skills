@@ -10,17 +10,12 @@ on:
       - main
     paths:
       - deps.yaml
-  pull_request:
-    paths:
-      - .github/workflows/router-descriptions.yaml
-      - scripts/describe-router
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: router-descriptions-${{ github.event.pull_request.number || github.ref }}
+  group: router-descriptions
   cancel-in-progress: true
 
 jobs:
@@ -56,7 +51,7 @@ jobs:
   propose:
     name: Propose new descriptions
     needs: describe
-    if: github.event_name != 'pull_request' && needs.describe.outputs.descriptions != ''
+    if: needs.describe.outputs.descriptions != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
