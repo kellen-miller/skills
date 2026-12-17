@@ -11,7 +11,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-const DESCRIPTIONS_FILE: &str = "router-descriptions.local.yaml";
+/// Committed descriptions, written where there is no local overlay, such as CI.
+pub(crate) const PUBLISHED_DESCRIPTIONS: &str = "router-descriptions.yaml";
+/// Git-ignored descriptions for this machine.
+pub(crate) const LOCAL_DESCRIPTIONS: &str = "router-descriptions.local.yaml";
 const SUMMARY_LIMIT: usize = 200;
 const DESCRIPTION_LIMIT: usize = 300;
 
@@ -40,28 +43,29 @@ pub(crate) struct MemberSummary {
 
 pub(crate) fn read_generated_descriptions(
     root: &Path,
+    file_name: &str,
 ) -> Result<BTreeMap<String, GeneratedDescription>> {
-    let content = match fs::read_to_string(root.join(DESCRIPTIONS_FILE)) {
+    let content = match fs::read_to_string(root.join(file_name)) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
-        Err(error) => return Err(error).context(format!("cannot read {DESCRIPTIONS_FILE}")),
+        Err(error) => return Err(error).context(format!("cannot read {file_name}")),
     };
-    let file: DescriptionsFile = serde_yaml_ng::from_str(&content)
-        .with_context(|| format!("cannot read {DESCRIPTIONS_FILE}"))?;
-    ensure!(file.version == 1, "{DESCRIPTIONS_FILE} version must be 1");
+    let file: DescriptionsFile =
+        serde_yaml_ng::from_str(&content).with_context(|| format!("cannot read {file_name}"))?;
+    ensure!(file.version == 1, "{file_name} version must be 1");
     Ok(file.descriptions)
 }
 
 pub(crate) fn write_generated_descriptions(
     root: &Path,
+    file_name: &str,
     descriptions: &BTreeMap<String, GeneratedDescription>,
 ) -> Result<()> {
     let content = serde_yaml_ng::to_string(&DescriptionsFile {
         version: 1,
         descriptions: descriptions.clone(),
     })?;
-    fs::write(root.join(DESCRIPTIONS_FILE), content)
-        .with_context(|| format!("cannot write {DESCRIPTIONS_FILE}"))
+    fs::write(root.join(file_name), content).with_context(|| format!("cannot write {file_name}"))
 }
 
 /// Identify a router's skill set, so a description is rewritten only when the set changes.

@@ -1,4 +1,9 @@
-use crate::{claude::install_claude, manifest::load_manifest, plugin::package_plugin, sync::sync};
+use crate::{
+    claude::install_claude,
+    manifest::load_manifest,
+    plugin::package_plugin,
+    sync::{Describer, sync},
+};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use std::{
@@ -33,6 +38,9 @@ enum Commands {
         /// prompt on standard input and prints one sentence.
         #[arg(long)]
         describe_command: Option<String>,
+        /// Store new descriptions in the committed router-descriptions.yaml.
+        #[arg(long, requires = "describe_command")]
+        publish_descriptions: bool,
         #[arg(long)]
         root: Option<PathBuf>,
         #[arg(long)]
@@ -62,12 +70,13 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
-    let (root, target, dry_run, run_sync, no_claude, describe_command) = match cli.command {
+    let (root, target, dry_run, run_sync, no_claude, describer) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
             dry_run,
             no_claude,
             describe_command,
+            publish_descriptions,
             root,
             claude_target,
         } => (
@@ -76,7 +85,10 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
             dry_run,
             true,
             no_claude,
-            describe_command,
+            describe_command.map(|command| Describer {
+                command,
+                publish: publish_descriptions,
+            }),
         ),
         Commands::InstallClaude {
             dry_run,
@@ -87,7 +99,7 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
     let root = discover_root(root.as_deref(), &home)?;
     let manifest = load_manifest(&root)?;
     if run_sync {
-        sync(&root, &manifest, dry_run, describe_command.as_deref(), out)?;
+        sync(&root, &manifest, dry_run, describer.as_ref(), out)?;
     }
 
     if !no_claude {
