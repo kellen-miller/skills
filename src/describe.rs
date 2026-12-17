@@ -8,7 +8,8 @@ use std::{
 };
 
 const SUMMARY_LIMIT: usize = 200;
-const DESCRIPTION_LIMIT: usize = 300;
+/// Characters the model is asked for. Its answer is cut at half as much again.
+const DESCRIPTION_LIMIT: usize = 400;
 
 /// One routed skill as the describing model sees it.
 pub(crate) struct MemberSummary {
@@ -54,7 +55,7 @@ pub(crate) fn run_describe_command(
     members: &[MemberSummary],
 ) -> Result<String> {
     let mut prompt = format!(
-        "Write one sentence of at most 200 characters that tells a coding agent when to open \
+        "Write one sentence of at most {DESCRIPTION_LIMIT} characters that tells a coding agent when to open \
          this collection of skills. Start with \"Use for\". Name the main topics the skills \
          cover. Output only the sentence.\n\nCollection: {router}\nSkills:\n"
     );
@@ -106,6 +107,7 @@ pub(crate) fn run_describe_command(
     Ok(line
         .trim_matches(['"', '\'', '`'])
         .chars()
-        .take(DESCRIPTION_LIMIT)
+        // Leave room for a model that runs over, but not for a second paragraph.
+        .take(DESCRIPTION_LIMIT + DESCRIPTION_LIMIT / 2)
         .collect())
 }
