@@ -9,19 +9,19 @@ use std::{
 };
 use tempfile::TempDir;
 
-pub const SOURCE_URL: &str = "https://github.com/example/source.git";
+pub(crate) const SOURCE_URL: &str = "https://github.com/example/source.git";
 
-pub struct Fixture {
-    pub _temporary: TempDir,
-    pub root: PathBuf,
-    pub source: PathBuf,
-    pub cache: PathBuf,
-    pub target: PathBuf,
-    pub dependency: Value,
+pub(crate) struct Fixture {
+    pub(crate) _temporary: TempDir,
+    pub(crate) root: PathBuf,
+    pub(crate) source: PathBuf,
+    pub(crate) cache: PathBuf,
+    pub(crate) target: PathBuf,
+    pub(crate) dependency: Value,
 }
 
 impl Fixture {
-    pub fn new() -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         let temporary = tempfile::tempdir()?;
         let root = temporary.path().join("skills");
         let source = temporary.path().join("source");
@@ -54,14 +54,14 @@ impl Fixture {
         Ok(fixture)
     }
 
-    pub fn manifest(&self) -> Result<()> {
+    pub(crate) fn manifest(&self) -> Result<()> {
         write(
             self.root.join("deps.yaml"),
             serde_json::to_string(&json!({"version": 1, "dependencies": [&self.dependency]}))?,
         )
     }
 
-    pub fn git(&self, args: &[&str]) -> Result<String> {
+    pub(crate) fn git(&self, args: &[&str]) -> Result<String> {
         let output = Command::new("git")
             .arg("-C")
             .arg(&self.source)
@@ -73,13 +73,13 @@ impl Fixture {
         Ok(String::from_utf8(output.stdout)?.trim().to_owned())
     }
 
-    pub fn commit(&self) -> Result<()> {
+    pub(crate) fn commit(&self) -> Result<()> {
         self.git(&["add", "-A"])?;
         self.git(&["commit", "-qm", "Update fixture"])?;
         Ok(())
     }
 
-    pub fn run(&self, command: &str, flags: &[&str]) -> Result<Output> {
+    pub(crate) fn run(&self, command: &str, flags: &[&str]) -> Result<Output> {
         let mut process = Command::new(env!("CARGO_BIN_EXE_skillctl"));
         process
             .arg(command)
@@ -105,39 +105,39 @@ impl Fixture {
         Ok(process.output()?)
     }
 
-    pub fn sync(&self) -> Result<String> {
+    pub(crate) fn sync(&self) -> Result<String> {
         let output = self.run("sync", &[])?;
         success(&output);
         Ok(String::from_utf8(output.stdout)?)
     }
 
-    pub fn claude(&self, flags: &[&str]) -> Result<String> {
+    pub(crate) fn claude(&self, flags: &[&str]) -> Result<String> {
         let output = self.run("install-claude", flags)?;
         success(&output);
         Ok(String::from_utf8(output.stdout)?)
     }
 
-    pub fn installed(&self) -> PathBuf {
+    pub(crate) fn installed(&self) -> PathBuf {
         self.root.join("_managed/alpha/SKILL.md")
     }
 
-    pub fn lock_path(&self) -> PathBuf {
+    pub(crate) fn lock_path(&self) -> PathBuf {
         self.root.join(".skillctl.lock")
     }
 
-    pub fn lock(&self) -> Result<Value> {
+    pub(crate) fn lock(&self) -> Result<Value> {
         Ok(serde_json::from_slice(&fs::read(self.lock_path())?)?)
     }
 }
 
-pub fn write(path: impl AsRef<Path>, content: impl AsRef<[u8]>) -> Result<()> {
+pub(crate) fn write(path: impl AsRef<Path>, content: impl AsRef<[u8]>) -> Result<()> {
     let path = path.as_ref();
     fs::create_dir_all(path.parent().context("fixture file has no parent")?)?;
     fs::write(path, content)?;
     Ok(())
 }
 
-pub fn success(output: &Output) {
+pub(crate) fn success(output: &Output) {
     assert!(
         output.status.success(),
         "status: {}\nstdout: {}\nstderr: {}",
@@ -147,7 +147,7 @@ pub fn success(output: &Output) {
     );
 }
 
-pub fn absent(path: impl AsRef<Path>) -> Result<()> {
+pub(crate) fn absent(path: impl AsRef<Path>) -> Result<()> {
     match fs::symlink_metadata(path.as_ref()) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Ok(_) => bail!("{} unexpectedly exists", path.as_ref().display()),
