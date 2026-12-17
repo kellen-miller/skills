@@ -108,6 +108,29 @@ Use `discovery` to take every skill folder directly under one directory:
     exclude: [experimental-skill]
 ```
 
+Prefer `discovery` when you want everything under a directory: an explicit
+list fails the sync as soon as upstream renames or deletes one listed skill.
+
+Use `roots` when the skills sit under several directories. Each root may set a
+`prefix`, prepended to the folder name to form the destination, and its own
+`exclude`:
+
+```yaml
+- id: example-monorepo
+  url: https://github.com/example/monorepo.git
+  selection:
+    mode: discovery
+    roots:
+      - path: apps/web/.claude/skills
+        prefix: web-
+        exclude: [experimental-skill]
+      - path: apps/api/.claude/skills
+        prefix: api-
+```
+
+`root` with a sibling `prefix` and `exclude` is shorthand for a single entry in
+`roots`. Two roots that produce the same destination fail the sync.
+
 A managed skill is installed under its `destination` and renamed to match, so
 upstream skills with the same name can coexist.
 

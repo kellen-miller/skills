@@ -76,8 +76,11 @@ fn load_modes_defaults_and_authored_roots() -> Result<()> {
     assert!(manifest.dependencies[0].claude);
     assert!(manifest.dependencies[0].reference.is_empty());
     assert!(manifest.dependencies[0].sparse.is_empty());
-    assert_eq!(manifest.dependencies[1].selection.root, "skills");
-    assert_eq!(manifest.dependencies[1].selection.exclude, ["skip"]);
+    let roots = &manifest.dependencies[1].selection.roots;
+    assert_eq!(roots.len(), 1);
+    assert_eq!(roots[0].path, "skills");
+    assert_eq!(roots[0].exclude, ["skip"]);
+    assert!(roots[0].prefix.is_empty());
 
     Ok(())
 }
@@ -234,6 +237,29 @@ fn rejects_unsafe_paths_and_names() -> Result<()> {
 }
 
 #[test]
+fn discovery_roots_carry_their_own_prefix_and_exclude() -> Result<()> {
+    let mut dep = dependency();
+    dep["selection"] = json!({"mode":"discovery","roots":[
+        {"path":"apps/one/skills","prefix":"one-","exclude":["skip"]},
+        {"path":"apps/two/skills"}
+    ]});
+    let root = fixture(&json!([dep]), None)?;
+    let roots = load_manifest(root.path())?.dependencies[0]
+        .selection
+        .roots
+        .clone();
+    assert_eq!(roots.len(), 2);
+    assert_eq!(roots[0].path, "apps/one/skills");
+    assert_eq!(roots[0].prefix, "one-");
+    assert_eq!(roots[0].exclude, ["skip"]);
+    assert_eq!(roots[1].path, "apps/two/skills");
+    assert!(roots[1].prefix.is_empty());
+    assert!(roots[1].exclude.is_empty());
+
+    Ok(())
+}
+
+#[test]
 fn discovery_validation_and_router_normalization() -> Result<()> {
     for (selection, extra, expected) in [
         (
@@ -241,7 +267,51 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
             json!({}),
             "unknown keys",
         ),
-        (json!({"mode":"discovery"}), json!({}), "missing keys"),
+        (
+            json!({"mode":"discovery"}),
+            json!({}),
+            "exactly one of root or roots",
+        ),
+        (
+            json!({"mode":"discovery","root":"skills","roots":[{"path":"other"}]}),
+            json!({}),
+            "exactly one of root or roots",
+        ),
+        (
+            json!({"mode":"discovery","roots":[]}),
+            json!({}),
+            "non-empty list",
+        ),
+        (
+            json!({"mode":"discovery","roots":[{"prefix":"a-"}]}),
+            json!({}),
+            "missing keys",
+        ),
+        (
+            json!({"mode":"discovery","roots":[{"path":"skills"}],"prefix":"a-"}),
+            json!({}),
+            "set their own prefix and exclude",
+        ),
+        (
+            json!({"mode":"discovery","roots":[{"path":"skills"},{"path":"skills"}]}),
+            json!({}),
+            "repeats discovery root",
+        ),
+        (
+            json!({"mode":"discovery","root":"skills","prefix":"a/"}),
+            json!({}),
+            "safe directory name prefix",
+        ),
+        (
+            json!({"mode":"discovery","root":"skills","prefix":""}),
+            json!({}),
+            "non-empty string",
+        ),
+        (
+            json!({"mode":"discovery","roots":[{"path":"skills"},{"path":"other"}]}),
+            json!({"sparse":["skills"]}),
+            "outside sparse paths",
+        ),
         (
             json!({"mode":"discovery","root":"skills","exclude":null}),
             json!({}),

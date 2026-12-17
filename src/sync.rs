@@ -222,7 +222,12 @@ fn prepare_dependency(
     }
 
     if dependency.selection.mode == "discovery" {
-        paths = vec![dependency.selection.root.clone()];
+        paths = dependency
+            .selection
+            .roots
+            .iter()
+            .map(|root| root.path.clone())
+            .collect();
     }
     if has_symlinks {
         paths = vec![".".to_owned()];
@@ -330,35 +335,46 @@ fn dependency_mappings(dependency: &Dependency, clone: &Path) -> Result<Vec<Mapp
         return Ok(dependency.selection.include.clone());
     }
 
-    let discovery_root = clone.join(&dependency.selection.root);
-    let entries = directory_names(&discovery_root).with_context(|| {
-        format!(
+    let mut mappings = Vec::new();
+    let mut destinations = BTreeSet::new();
+    for root in &dependency.selection.roots {
+        let discovery_root = clone.join(&root.path);
+        let entries = directory_names(&discovery_root).with_context(|| {
+            format!(
+                "{} discovery root does not exist: {}",
+                dependency.id, root.path
+            )
+        })?;
+        ensure!(
+            discovery_root.is_dir(),
             "{} discovery root does not exist: {}",
-            dependency.id, dependency.selection.root
-        )
-    })?;
-    ensure!(
-        discovery_root.is_dir(),
-        "{} discovery root does not exist: {}",
-        dependency.id,
-        dependency.selection.root
-    );
-    entries
-        .into_iter()
-        .filter_map(|name| {
+            dependency.id,
+            root.path
+        );
+        for name in entries {
             let source = discovery_root.join(&name);
-            (!dependency.selection.exclude.contains(&name)
-                && source.is_dir()
-                && source.join("SKILL.md").is_file())
-            .then(|| {
-                source.strip_prefix(clone).map(|path| Mapping {
-                    source: path.to_string_lossy().into_owned(),
-                    destination: name,
-                })
-            })
-        })
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(Into::into)
+            if root.exclude.contains(&name)
+                || !source.is_dir()
+                || !source.join("SKILL.md").is_file()
+            {
+                continue;
+            }
+
+            let destination = format!("{}{name}", root.prefix);
+            ensure!(
+                destinations.insert(destination.clone()),
+                "{} discovers duplicate destination {destination} in {}",
+                dependency.id,
+                root.path
+            );
+            mappings.push(Mapping {
+                source: source.strip_prefix(clone)?.to_string_lossy().into_owned(),
+                destination,
+            });
+        }
+    }
+
+    Ok(mappings)
 }
 
 fn stage_generated_skills(

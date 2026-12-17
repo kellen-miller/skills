@@ -288,6 +288,47 @@ fn discovery_follows_renames_and_dependency_removal() -> Result<()> {
 }
 
 #[test]
+fn discovery_installs_every_root_with_its_prefix_and_rejects_collisions() -> Result<()> {
+    let mut f = Fixture::new()?;
+    write(
+        f.source.join("apps/ui/skills/alpha/SKILL.md"),
+        "---\nname: alpha\n---\n",
+    )?;
+    write(
+        f.source.join("apps/ui/skills/skipped/SKILL.md"),
+        "---\nname: skipped\n---\n",
+    )?;
+    f.commit()?;
+    f.dependency["selection"] = json!({"mode": "discovery", "roots": [
+        {"path": "skills"},
+        {"path": "apps/ui/skills", "prefix": "ui-", "exclude": ["skipped"]}
+    ]});
+    f.manifest()?;
+    f.sync()?;
+    assert!(f.root.join("_managed/alpha/SKILL.md").is_file());
+    assert!(
+        fs::read_to_string(f.root.join("_managed/ui-alpha/SKILL.md"))
+            .unwrap()
+            .contains("name: ui-alpha")
+    );
+    absent(f.root.join("_managed/ui-skipped"))?;
+
+    f.dependency["selection"]["roots"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("prefix");
+    f.manifest()?;
+    let output = f.run("sync", &[])?;
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("discovers duplicate destination alpha in apps/ui/skills")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn sync_repairs_local_edits_missing_files_modes_and_stray_git() -> Result<()> {
     let f = Fixture::new()?;
     let script = f.source.join("skills/alpha/run.sh");
