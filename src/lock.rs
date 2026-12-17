@@ -34,9 +34,17 @@ pub(crate) struct GenerationInputs {
     pub generator: String,
     pub durable_roots: Vec<String>,
     pub dependencies: Vec<DependencyInput>,
-    /// Descriptions the sync filled in for routers that have none in the manifest.
+    /// The description each router was installed with, by router name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
-    pub router_descriptions: BTreeMap<String, String>,
+    pub router_descriptions: BTreeMap<String, RouterDescription>,
+}
+
+/// A router's description, kept so a model is asked again only when its skills change.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct RouterDescription {
+    /// Fingerprint of the skills a model described; empty when the text is only their names.
+    pub skills: String,
+    pub description: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

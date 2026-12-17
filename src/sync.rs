@@ -1,14 +1,10 @@
 use crate::{
-    describe::{
-        GeneratedDescription, LOCAL_DESCRIPTIONS, MemberSummary, PUBLISHED_DESCRIPTIONS,
-        members_fingerprint, name_based_description, read_generated_descriptions,
-        run_describe_command, write_generated_descriptions,
-    },
+    describe::{MemberSummary, members_fingerprint, name_based_description, run_describe_command},
     generation::{route_guides, set_skill_name, skill_summary, write_router},
     git::{acquire_dependency, cache_root, run_git},
     lock::{
-        DependencyInput, GenerationInputs, GenerationState, ResolvedDependency, SyncRecord,
-        read_sync_lock, render_sync_lock, sync_lock, write_sync_lock,
+        DependencyInput, GenerationInputs, GenerationState, ResolvedDependency, RouterDescription,
+        SyncRecord, read_sync_lock, render_sync_lock, sync_lock, write_sync_lock,
     },
     manifest::{Dependency, Manifest, Mapping, Router},
     tree::{copy_skill_tree, directory_names, tree_fingerprint, trees_equal},
@@ -34,14 +30,6 @@ struct SelectedSkill {
     relative: PathBuf,
     repository: PathBuf,
     routed: bool,
-}
-
-/// How a sync writes descriptions for routers that have none in the manifest.
-pub struct Describer {
-    /// Shell command that reads a prompt on standard input and prints one sentence.
-    pub command: String,
-    /// Store new descriptions in the committed file, not the git-ignored one.
-    pub publish: bool,
 }
 
 /// A router that applies to this sync, with the skills behind it.
@@ -191,12 +179,11 @@ fn prepare_dependency(
     destinations: &mut BTreeSet<String>,
 ) -> Result<PreparedDependency> {
     let mappings = dependency_mappings(dependency, clone)?;
-    // The one routing gate: a router with a threshold applies only past it.
-    let router = dependency.router.as_ref().filter(|router| {
-        router
-            .after
-            .is_none_or(|after| mappings.len() > after as usize)
-    });
+    // The one routing gate: the router applies only past its threshold.
+    let router = dependency
+        .router
+        .as_ref()
+        .filter(|router| mappings.len() > router.after as usize);
     if let Some(router) = router {
         ensure!(
             !durable.contains(&router.name) && destinations.insert(router.name.clone()),
@@ -516,15 +503,9 @@ pub fn sync(
     root: &Path,
     manifest: &Manifest,
     dry_run: bool,
-    describer: Option<&Describer>,
+    describe_command: Option<&str>,
     out: &mut dyn Write,
 ) -> Result<()> {
-    // Publishing would copy descriptions of this machine's private dependencies into Git.
-    let publish = describer.is_some_and(|describer| describer.publish);
-    ensure!(
-        !publish || !root.join("deps.local.yaml").try_exists()?,
-        "--publish-descriptions cannot run in a checkout with deps.local.yaml"
-    );
     let mut lock = sync_lock(root)?;
     let cache = cache_root()?;
     fs::create_dir_all(&cache)?;
@@ -538,21 +519,9 @@ pub fn sync(
     fs::create_dir(&stage)?;
     let mut prepared = prepare_sync(manifest, &clones)?;
 
-    // Routers skillctl added have no written description. Use the one a model wrote for
-    // this exact skill set, ask the describe command for a new one, or fall back to names.
-    let written_file = if publish {
-        PUBLISHED_DESCRIPTIONS
-    } else {
-        LOCAL_DESCRIPTIONS
-    };
-    let published = read_generated_descriptions(root, PUBLISHED_DESCRIPTIONS)?;
-    let mut generated = read_generated_descriptions(root, written_file)?;
-    let mut generated_changed = false;
+    // A router's description comes from a model. Reuse the lock's when it was written for this
+    // exact skill set, ask the describe command otherwise, and fall back to an older one or names.
     for routed in &mut prepared.routers {
-        if !routed.router.description.is_empty() {
-            continue;
-        }
-
         let name = routed.router.name.clone();
         let mut members = Vec::new();
         for member in &routed.members {
@@ -563,50 +532,41 @@ pub fn sync(
         }
 
         let skills = members_fingerprint(&members);
-        // Prefer a description written for this exact skill set, from either file.
-        let cached = [generated.get(&name), published.get(&name)]
-            .into_iter()
-            .flatten()
-            .min_by_key(|cached| cached.skills != skills);
-        // A description for an older skill set still beats bare names.
-        let mut description = cached.map(|cached| cached.description.clone());
-        if cached.is_none_or(|cached| cached.skills != skills) {
-            match describer.filter(|_| !dry_run) {
-                Some(describer) => {
-                    match run_describe_command(&describer.command, &name, &members) {
-                        Ok(text) => {
-                            writeln!(out, "DESCRIBE {name}")?;
-                            generated.insert(
-                                name.clone(),
-                                GeneratedDescription {
-                                    skills,
-                                    description: text.clone(),
-                                },
-                            );
-                            generated_changed = true;
-                            description = Some(text);
-                        }
-                        Err(error) => writeln!(out, "WARN {name}: {error:#}")?,
+        let mut described = previous
+            .state
+            .inputs
+            .router_descriptions
+            .get(&name)
+            .cloned();
+        if described
+            .as_ref()
+            .is_none_or(|described| described.skills != skills)
+        {
+            match describe_command.filter(|_| !dry_run) {
+                Some(command) => match run_describe_command(command, &name, &members) {
+                    Ok(description) => {
+                        writeln!(out, "DESCRIBE {name}")?;
+                        described = Some(RouterDescription {
+                            skills,
+                            description,
+                        });
                     }
-                }
+                    Err(error) => writeln!(out, "WARN {name}: {error:#}")?,
+                },
                 None => writeln!(
                     out,
-                    "NOTE {name}: router description is missing or out of date; \
-                     pass --describe-command to write one"
+                    "NOTE {name}: router description is missing or out of date; set \
+                     defaults.describe_command in deps.local.yaml to write one"
                 )?,
             }
         }
 
-        routed.router.description =
-            description.unwrap_or_else(|| name_based_description(&name, &members));
-        prepared
-            .inputs
-            .router_descriptions
-            .insert(name, routed.router.description.clone());
-    }
-
-    if generated_changed {
-        write_generated_descriptions(root, written_file, &generated)?;
+        let described = described.unwrap_or_else(|| RouterDescription {
+            skills: String::new(),
+            description: name_based_description(&name, &members),
+        });
+        routed.router.description.clone_from(&described.description);
+        prepared.inputs.router_descriptions.insert(name, described);
     }
 
     let current = root.join("_managed");

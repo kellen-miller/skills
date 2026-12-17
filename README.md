@@ -137,37 +137,17 @@ upstream skills with the same name can coexist.
 ### Routers
 
 An agent loads the name and description of every installed skill into each
-session, so a collection of dozens crowds out the rest. Add a `router` to
-install the whole collection as a single skill:
+session, so a collection of dozens crowds out the rest. Past a threshold, a
+dependency is installed as a single router skill named after its `id`.
 
-```yaml
-- id: example-collection
-  url: https://github.com/example/agent-skills.git
-  router:
-    name: example-skills
-    description: >-
-      Use for Example work: deploys, debugging, and billing questions.
-  selection:
-    mode: discovery
-    root: skills
-```
+The agent sees only that one skill. When it loads it, it gets an index of the
+collection and reads the one guide it needs. Routed skills cannot be invoked
+directly by name.
 
-The agent sees only `example-skills`. When it loads that skill, it gets an
-index of the collection and reads the one guide it needs. Write the description
-to cover everything the collection handles, because that is all the agent sees
-up front. Routed skills cannot be invoked directly by name.
-
-Add `after` to a router to hold it back until the collection outgrows that
-count: with `after: 10`, ten skills install directly and the eleventh puts all
-of them behind the router.
-
-#### Automatic routers
-
-Discovery can grow without anyone touching the manifest, so a discovery entry
-with no `router` gets one automatically once it finds more than five skills.
-The router is named after the entry's `id`. Change the threshold for every
-entry under `defaults`, or for one entry with `router_after`; `false` turns it
-off:
+Nobody writes a router. A discovery entry gets one once it finds more than
+five skills, because discovery can grow without anyone touching the manifest.
+Change the threshold for every discovery entry under `defaults`, or for one
+entry with `router_after`:
 
 ```yaml
 version: 1
@@ -182,31 +162,14 @@ dependencies:
       root: skills
 ```
 
-`defaults` in `deps.local.yaml` overrides `deps.yaml`. Explicit entries are
-never routed automatically, because their size only changes when you edit
-them.
+`router_after: 0` always routes. An explicit entry is routed only when it sets
+its own `router_after`. `defaults` in `deps.local.yaml` overrides `deps.yaml`.
 
-Crossing the threshold changes how the skills are reached: they stop being
-top-level skills and can no longer be invoked by name.
+#### Router descriptions
 
-An automatic router has no written description, so the sync builds one from the
-skill names and prints a `NOTE`. For a better one, give the sync a command that
-runs a small model:
-
-```sh
-skillctl sync --describe-command 'your-model-cli'
-```
-
-The command receives a prompt on standard input, listing each skill's name and
-description, and prints one sentence. The answer is stored in the git-ignored
-`router-descriptions.local.yaml` and reused until that entry's skills change,
-so the model runs only when a collection changes. If the command fails, the
-sync keeps the previous description and prints a `WARN`. A `router` block you
-write yourself is never replaced.
-
-To run a command on every sync without the flag, name it in `deps.local.yaml`.
-This is the place for a model your organisation has approved, since the
-summaries of private entries go to whatever the command calls:
+The description is all the agent sees up front, so a model writes it from the
+skills behind the router. Name the command that runs the model in
+`deps.local.yaml`:
 
 ```yaml
 version: 1
@@ -214,29 +177,17 @@ defaults:
   describe_command: codex exec --model gpt-6-luna --ephemeral --skip-git-repo-check --sandbox read-only -c model_reasoning_effort=low -
 ```
 
-`deps.yaml` cannot set it, so a reviewed manifest never runs a command on
-your machine. `--describe-command` overrides it.
+The command receives a prompt on standard input, listing each skill's name and
+description, and prints one sentence. Those summaries go to whatever the
+command calls, so pick a model you may send private skills to. `deps.yaml`
+cannot set the command: a reviewed manifest never runs one on your machine.
+`skillctl sync --describe-command '...'` overrides it for one run.
 
-This repository ships `scripts/describe-router`, which asks a small model on
-[OpenRouter](https://openrouter.ai) and only uses providers that do not keep
-prompts. It needs `curl`, `jq` and an API key:
-
-```sh
-export OPENROUTER_API_KEY=...
-skillctl sync --describe-command "$PWD/scripts/describe-router"
-```
-
-Set `DESCRIBE_MODEL` to use a different model. The `Router descriptions`
-workflow runs the same script weekly and whenever `deps.yaml` changes on
-`main`. When a description changes, it pushes a `chore/router-descriptions`
-branch and links a pull request to open from the run summary; `main` only
-takes reviewed pull requests, so nothing lands without you.
-
-Where there is no `deps.local.yaml`, such as CI, add `--publish-descriptions`
-to store the answers in the committed `router-descriptions.yaml` instead. The
-flag is refused in a checkout that has a local overlay, so private entries
-never reach Git. A machine uses a published description until its own skills
-for that router differ.
+The sentence is kept in `.skillctl.lock` with a fingerprint of the skills it
+was written for, and reused until that set changes, so the model runs only
+when a collection changes. If the command fails, the sync keeps the previous
+description and prints a `WARN`. With no command, the description is the list
+of skill names and the sync prints a `NOTE`.
 
 ### Keeping a dependency out of Claude Code
 
@@ -271,7 +222,7 @@ extend:   # more skills from an explicit dependency in deps.yaml
       - source: skills/another-skill
         destination: another-skill
 remove:   # dependencies from deps.yaml to skip
-  - googleworkspace-cli
+  - google-workspace-skills
 ```
 
 A `path` entry reads a local directory in place, for skills a tool generates

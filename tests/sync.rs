@@ -110,16 +110,16 @@ fn destination_rename_and_router_replace_previous_layout() -> Result<()> {
             .unwrap()
             .contains("name: renamed")
     );
-    f.dependency["router"] = json!({"name": "vendor", "description": "Vendor skills"});
+    f.dependency["router_after"] = json!(0);
     f.manifest()?;
     f.sync()?;
     absent(f.root.join("_managed/renamed"))?;
     assert!(
         f.root
-            .join("_managed/vendor/skills/renamed/GUIDE.md")
+            .join("_managed/example/skills/renamed/GUIDE.md")
             .is_file()
     );
-    assert!(f.root.join("_managed/vendor/SKILL.md").is_file());
+    assert!(f.root.join("_managed/example/SKILL.md").is_file());
 
     Ok(())
 }
@@ -438,14 +438,14 @@ fn router_guide_collision_preserves_previous_output() -> Result<()> {
     let lock = fs::read(f.lock_path()).unwrap();
     write(f.source.join("skills/alpha/GUIDE.md"), "Existing reference")?;
     f.commit()?;
-    f.dependency["router"] = json!({"name": "vendor", "description": "Vendor skills"});
+    f.dependency["router_after"] = json!(0);
     f.manifest()?;
     let output = f.run("sync", &[])?;
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("GUIDE.md"));
     unchanged(&before, f.installed())?;
     assert_eq!(lock, fs::read(f.lock_path()).unwrap());
-    absent(f.root.join("_managed/vendor"))?;
+    absent(f.root.join("_managed/example"))?;
 
     Ok(())
 }

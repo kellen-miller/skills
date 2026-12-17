@@ -107,17 +107,6 @@ fn discovery_is_routed_past_its_threshold_and_described() -> Result<()> {
             .unwrap()
             .contains("Use for fixture things.")
     );
-    assert!(
-        fs::read_to_string(f.root.join("router-descriptions.local.yaml"))
-            .unwrap()
-            .contains("Use for fixture things.")
-    );
-
-    // A published description for an older skill set loses to this machine's current one.
-    write(
-        f.root.join("router-descriptions.yaml"),
-        "version: 1\ndescriptions:\n  example:\n    skills: stale\n    description: Use for published things.\n",
-    )?;
 
     // The same skill set reuses the stored description without running the command.
     let output = f.run("sync", &["--describe-command", "exit 1"])?;
@@ -145,30 +134,6 @@ fn discovery_is_routed_past_its_threshold_and_described() -> Result<()> {
             .contains("Use for fixture things.")
     );
 
-    // Publishing writes the committed file and refuses a checkout with a local overlay.
-    fs::remove_file(f.root.join("router-descriptions.local.yaml")).unwrap();
-    let publish = [
-        "--publish-descriptions",
-        "--describe-command",
-        "echo Use for published fixture things.",
-    ];
-    success(&f.run("sync", &publish)?);
-    absent(f.root.join("router-descriptions.local.yaml"))?;
-    assert!(
-        fs::read_to_string(f.root.join("router-descriptions.yaml"))
-            .unwrap()
-            .contains("Use for published fixture things.")
-    );
-    assert!(
-        fs::read_to_string(&router)
-            .unwrap()
-            .contains("Use for published fixture things.")
-    );
-    write(f.root.join("deps.local.yaml"), "version: 1\n")?;
-    let output = f.run("sync", &publish)?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("deps.local.yaml"));
-
     Ok(())
 }
 
@@ -195,8 +160,12 @@ fn overlay_describe_command_runs_without_the_flag() -> Result<()> {
             .contains("Use for overlay things.")
     );
 
-    // The flag wins over the overlay.
-    fs::remove_file(f.root.join("router-descriptions.local.yaml")).unwrap();
+    // The flag wins over the overlay once the skill set changes.
+    write(
+        f.source.join("skills/gamma/SKILL.md"),
+        "---\nname: gamma\n---\n",
+    )?;
+    f.commit()?;
     success(&f.run("sync", &["--describe-command", "echo Use for flag things."])?);
     assert!(
         fs::read_to_string(&router)

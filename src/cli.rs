@@ -1,9 +1,4 @@
-use crate::{
-    claude::install_claude,
-    manifest::load_manifest,
-    plugin::package_plugin,
-    sync::{Describer, sync},
-};
+use crate::{claude::install_claude, manifest::load_manifest, plugin::package_plugin, sync::sync};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use std::{
@@ -34,14 +29,11 @@ enum Commands {
         dry_run: bool,
         #[arg(long)]
         no_claude: bool,
-        /// Shell command that writes descriptions for routers skillctl added: it reads a
-        /// prompt on standard input and prints one sentence. Overrides
-        /// `defaults.describe_command` in deps.local.yaml.
+        /// Shell command that writes router descriptions: it reads a prompt on standard
+        /// input and prints one sentence. Overrides `defaults.describe_command` in
+        /// deps.local.yaml.
         #[arg(long)]
         describe_command: Option<String>,
-        /// Store new descriptions in the committed router-descriptions.yaml.
-        #[arg(long, requires = "describe_command")]
-        publish_descriptions: bool,
         #[arg(long)]
         root: Option<PathBuf>,
         #[arg(long)]
@@ -71,13 +63,12 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
-    let (root, target, dry_run, run_sync, no_claude, describe_flags) = match cli.command {
+    let (root, target, dry_run, run_sync, no_claude, describe_command) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
             dry_run,
             no_claude,
             describe_command,
-            publish_descriptions,
             root,
             claude_target,
         } => (
@@ -86,7 +77,7 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
             dry_run,
             true,
             no_claude,
-            Some((describe_command, publish_descriptions)),
+            describe_command,
         ),
         Commands::InstallClaude {
             dry_run,
@@ -97,11 +88,8 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
     let root = discover_root(root.as_deref(), &home)?;
     let manifest = load_manifest(&root)?;
     if run_sync {
-        let describer = describe_flags.and_then(|(command, publish)| {
-            let command = command.or_else(|| manifest.describe_command.clone())?;
-            Some(Describer { command, publish })
-        });
-        sync(&root, &manifest, dry_run, describer.as_ref(), out)?;
+        let describe_command = describe_command.or_else(|| manifest.describe_command.clone());
+        sync(&root, &manifest, dry_run, describe_command.as_deref(), out)?;
     }
 
     if !no_claude {

@@ -12,7 +12,7 @@ mod overlay;
 pub struct Manifest {
     pub dependencies: Vec<Dependency>,
     pub durable_roots: Vec<String>,
-    /// This machine's command for describing automatic routers, from `deps.local.yaml`.
+    /// This machine's command for describing routers, from `deps.local.yaml`.
     pub describe_command: Option<String>,
 }
 
@@ -61,15 +61,16 @@ pub struct Mapping {
     pub destination: String,
 }
 
+/// The one skill a large dependency is installed as. Nobody writes it: the sync names it after
+/// the dependency and asks a model for its description.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Router {
     pub name: String,
-    /// Empty for a router `skillctl` added itself; the sync fills it in.
+    /// Empty in the manifest; the sync fills it in.
     pub description: String,
     /// The router applies only when the dependency selects more skills than this.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub after: Option<u32>,
+    pub after: u32,
 }
 
 /// Skills a discovery dependency may install directly before `skillctl` routes it.
@@ -369,7 +370,7 @@ fn normalize_include(raw: &Value, context: &str) -> Result<Vec<Mapping>> {
     Ok(result)
 }
 
-/// Read a routing threshold: a count of at least 1, or `false` for never.
+/// Read a routing threshold: a skill count, where 0 always routes, or `false` for never.
 fn normalize_router_after(raw: &Value, context: &str) -> Result<Option<u32>> {
     if raw.as_bool() == Some(false) {
         return Ok(None);
@@ -377,9 +378,8 @@ fn normalize_router_after(raw: &Value, context: &str) -> Result<Option<u32>> {
 
     raw.as_u64()
         .and_then(|after| u32::try_from(after).ok())
-        .filter(|after| *after >= 1)
         .map(Some)
-        .with_context(|| format!("{context} must be a positive integer or false"))
+        .with_context(|| format!("{context} must be a skill count or false"))
 }
 
 fn normalize_dependency(
@@ -481,54 +481,23 @@ fn normalize_dependency(
             .with_context(|| format!("{context}.claude must be a boolean"))?;
     }
 
-    if let Some(raw_router) = item.get("router").filter(|value| !value.is_null()) {
-        let router = manifest_mapping(
-            raw_router,
-            &format!("{context}.router"),
-            &["name", "description", "after"],
-            &["name", "description"],
-        )?;
-        let description = router["description"]
-            .as_str()
-            .filter(|description| !description.trim().is_empty())
-            .with_context(|| format!("{context}.router.description must be a string"))?;
-        dependency.router = Some(Router {
-            name: normalized_name(&router["name"], &format!("{context}.router.name"))?,
-            description: description.split_whitespace().collect::<Vec<_>>().join(" "),
-            after: match router.get("after") {
-                Some(raw) => Some(
-                    raw.as_u64()
-                        .and_then(|after| u32::try_from(after).ok())
-                        .filter(|after| *after >= 1)
-                        .with_context(|| {
-                            format!("{context}.router.after must be a positive integer")
-                        })?,
-                ),
-                None => None,
-            },
-        });
-    }
-
+    ensure!(
+        item.get("router").is_none(),
+        "{context}.router is no longer written by hand; set router_after to route past a skill count"
+    );
     dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
-    let discovers_unrouted =
-        dependency.selection.mode == "discovery" && dependency.router.is_none();
+    // Only discovery inherits the default, because it can grow without a manifest change. An
+    // explicit dependency is routed when it sets its own threshold.
     let router_after = match item.get("router_after") {
-        Some(raw) => {
-            ensure!(
-                discovers_unrouted,
-                "{context}.router_after needs discovery selection and no router block; use router.after"
-            );
-            normalize_router_after(raw, &format!("{context}.router_after"))?
-        }
-        None => default_router_after,
+        Some(raw) => normalize_router_after(raw, &format!("{context}.router_after"))?,
+        None if dependency.selection.mode == "discovery" => default_router_after,
+        None => None,
     };
-    // Discovery can grow without a manifest change, so it gets a router once it passes the
-    // threshold. The empty description marks it as generated.
-    if discovers_unrouted && let Some(after) = router_after {
+    if let Some(after) = router_after {
         dependency.router = Some(Router {
             name: dependency.id.clone(),
             description: String::new(),
-            after: Some(after),
+            after,
         });
     }
 
@@ -649,8 +618,8 @@ fn top_level_names(dependency: &Dependency) -> Vec<String> {
     let mut names = Vec::new();
     if let Some(router) = &dependency.router {
         names.push(router.name.clone());
-        // A router with a threshold may not apply, leaving the skills at the top level.
-        if router.after.is_none() {
+        // Past a threshold the router may not apply, leaving the skills at the top level.
+        if router.after == 0 {
             return names;
         }
     }

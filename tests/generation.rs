@@ -67,7 +67,7 @@ fn router_matches_description_escaping_and_markdown_bytes() -> Result<()> {
         &Router {
             name: "vendor".into(),
             description: "Use \"quotes\": <tags> & café 😀\nnext".into(),
-            after: None,
+            after: 1,
         },
         &members,
     )
@@ -122,7 +122,7 @@ fn router_indexes_have_bounded_member_counts_and_character_threshold() -> Result
             &Router {
                 name: "vendor".into(),
                 description: "Use for work.".into(),
-                after: None,
+                after: 1,
             },
             &members,
         )
@@ -253,7 +253,7 @@ fn markdown_generation_preserves_non_utf8_body_and_header_bytes() -> Result<()> 
         &Router {
             name: "vendor".into(),
             description: "Use for work.".into(),
-            after: None,
+            after: 1,
         },
         &["alpha".into()],
     )

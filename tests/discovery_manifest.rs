@@ -39,7 +39,7 @@ fn discovery_roots_carry_their_own_prefix_and_exclude() -> Result<()> {
 }
 
 #[test]
-fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
+fn routers_come_from_thresholds_not_router_blocks() -> Result<()> {
     let discovery = |id: &str, extra: Value| {
         let mut dep = json!({"id":id, "url":URL, "selection":{"mode":"discovery","root":"skills"}});
         dep.as_object_mut()
@@ -51,11 +51,8 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
         discovery("inherits", json!({})),
         discovery("own", json!({"router_after": 2})),
         discovery("never", json!({"router_after": false})),
-        discovery(
-            "written",
-            json!({"router":{"name":"vendor","description":"Use for work.","after":3}})
-        ),
-        json!({"id":"explicit", "url":URL, "selection":{"mode":"explicit","include":[{"source":"skills/alpha","destination":"alpha"}]}})
+        json!({"id":"explicit", "url":URL, "selection":{"mode":"explicit","include":[{"source":"skills/alpha","destination":"alpha"}]}}),
+        json!({"id":"listed", "url":URL, "router_after":3, "selection":{"mode":"explicit","include":[{"source":"skills/beta","destination":"beta"}]}})
     ]);
     let root = checkout(&dependencies)?;
     let manifest = load_manifest(root.path())?;
@@ -75,11 +72,12 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
     assert_eq!(
         routers,
         [
-            Some(("inherits", "", Some(5))),
-            Some(("own", "", Some(2))),
+            Some(("inherits", "", 5)),
+            Some(("own", "", 2)),
             None,
-            Some(("vendor", "Use for work.", Some(3))),
+            // An explicit dependency is routed only by its own threshold.
             None,
+            Some(("listed", "", 3)),
         ]
     );
 
@@ -92,7 +90,7 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
             .as_ref()
             .unwrap()
             .after,
-        Some(9)
+        9
     );
     fs::write(
         root.path().join("deps.local.yaml"),
@@ -100,10 +98,7 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
     )?;
     let overridden = load_manifest(root.path())?;
     assert!(overridden.dependencies[0].router.is_none());
-    assert_eq!(
-        overridden.dependencies[1].router.as_ref().unwrap().after,
-        Some(2)
-    );
+    assert_eq!(overridden.dependencies[1].router.as_ref().unwrap().after, 2);
     fs::remove_file(root.path().join("deps.local.yaml"))?;
 
     // Only the overlay may name a describe command.
@@ -128,8 +123,8 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
     fs::remove_file(root.path().join("deps.local.yaml"))?;
 
     for (defaults, expected) in [
-        (json!({"router_after":0}), "positive integer or false"),
-        (json!({"router_after":true}), "positive integer or false"),
+        (json!({"router_after":-1}), "skill count or false"),
+        (json!({"router_after":true}), "skill count or false"),
         (json!({"other":1}), "unknown keys"),
         (json!({"describe_command":"model-cli"}), "unknown keys"),
     ] {
@@ -147,20 +142,13 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
         (
             discovery(
                 "a",
-                json!({"router_after":2,"router":{"name":"vendor","description":"Use."}}),
+                json!({"router":{"name":"vendor","description":"Use."}}),
             ),
-            "use router.after",
+            "router is no longer written by hand",
         ),
         (
-            json!({"id":"a", "url":URL, "router_after":2, "selection":{"mode":"explicit","include":[{"source":"skills/alpha","destination":"alpha"}]}}),
-            "use router.after",
-        ),
-        (
-            discovery(
-                "a",
-                json!({"router":{"name":"vendor","description":"Use.","after":0}}),
-            ),
-            "router.after must be a positive integer",
+            discovery("a", json!({"router_after":"many"})),
+            "skill count or false",
         ),
     ] {
         let root = checkout(&json!([dep]))?;

@@ -1,71 +1,19 @@
-//! Descriptions for routers that `skillctl` added to a discovery dependency itself.
+//! Descriptions for routers, written by a model the user chose.
 
-use anyhow::{Context, Result, bail, ensure};
-use serde::{Deserialize, Serialize};
+use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
-    fs,
     io::Write,
-    path::Path,
     process::{Command, Stdio},
 };
 
-/// Committed descriptions, written where there is no local overlay, such as CI.
-pub(crate) const PUBLISHED_DESCRIPTIONS: &str = "router-descriptions.yaml";
-/// Git-ignored descriptions for this machine.
-pub(crate) const LOCAL_DESCRIPTIONS: &str = "router-descriptions.local.yaml";
 const SUMMARY_LIMIT: usize = 200;
 const DESCRIPTION_LIMIT: usize = 300;
-
-/// A description a model wrote, kept until the router's skills change.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct GeneratedDescription {
-    /// Fingerprint of the skills the description was written for.
-    pub skills: String,
-    pub description: String,
-}
-
-#[derive(Default, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct DescriptionsFile {
-    version: u32,
-    #[serde(default)]
-    descriptions: BTreeMap<String, GeneratedDescription>,
-}
 
 /// One routed skill as the describing model sees it.
 pub(crate) struct MemberSummary {
     pub name: String,
     pub summary: String,
-}
-
-pub(crate) fn read_generated_descriptions(
-    root: &Path,
-    file_name: &str,
-) -> Result<BTreeMap<String, GeneratedDescription>> {
-    let content = match fs::read_to_string(root.join(file_name)) {
-        Ok(content) => content,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
-        Err(error) => return Err(error).context(format!("cannot read {file_name}")),
-    };
-    let file: DescriptionsFile =
-        serde_yaml_ng::from_str(&content).with_context(|| format!("cannot read {file_name}"))?;
-    ensure!(file.version == 1, "{file_name} version must be 1");
-    Ok(file.descriptions)
-}
-
-pub(crate) fn write_generated_descriptions(
-    root: &Path,
-    file_name: &str,
-    descriptions: &BTreeMap<String, GeneratedDescription>,
-) -> Result<()> {
-    let content = serde_yaml_ng::to_string(&DescriptionsFile {
-        version: 1,
-        descriptions: descriptions.clone(),
-    })?;
-    fs::write(root.join(file_name), content).with_context(|| format!("cannot write {file_name}"))
 }
 
 /// Identify a router's skill set, so a description is rewritten only when the set changes.
