@@ -204,6 +204,19 @@ so the model runs only when a collection changes. If the command fails, the
 sync keeps the previous description and prints a `WARN`. A `router` block you
 write yourself is never replaced.
 
+To run a command on every sync without the flag, name it in `deps.local.yaml`.
+This is the place for a model your organisation has approved, since the
+summaries of private entries go to whatever the command calls:
+
+```yaml
+version: 1
+defaults:
+  describe_command: codex exec --model gpt-6-luna --ephemeral --skip-git-repo-check --sandbox read-only -c model_reasoning_effort=low -
+```
+
+`deps.yaml` cannot set it, so a reviewed manifest never runs a command on
+your machine. `--describe-command` overrides it.
+
 This repository ships `scripts/describe-router`, which asks a small model on
 [OpenRouter](https://openrouter.ai) and only uses providers that do not keep
 prompts. It needs `curl`, `jq` and an API key:

@@ -35,7 +35,8 @@ enum Commands {
         #[arg(long)]
         no_claude: bool,
         /// Shell command that writes descriptions for routers skillctl added: it reads a
-        /// prompt on standard input and prints one sentence.
+        /// prompt on standard input and prints one sentence. Overrides
+        /// `defaults.describe_command` in deps.local.yaml.
         #[arg(long)]
         describe_command: Option<String>,
         /// Store new descriptions in the committed router-descriptions.yaml.
@@ -70,7 +71,7 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
-    let (root, target, dry_run, run_sync, no_claude, describer) = match cli.command {
+    let (root, target, dry_run, run_sync, no_claude, describe_flags) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
             dry_run,
@@ -85,10 +86,7 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
             dry_run,
             true,
             no_claude,
-            describe_command.map(|command| Describer {
-                command,
-                publish: publish_descriptions,
-            }),
+            Some((describe_command, publish_descriptions)),
         ),
         Commands::InstallClaude {
             dry_run,
@@ -99,6 +97,10 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
     let root = discover_root(root.as_deref(), &home)?;
     let manifest = load_manifest(&root)?;
     if run_sync {
+        let describer = describe_flags.and_then(|(command, publish)| {
+            let command = command.or_else(|| manifest.describe_command.clone())?;
+            Some(Describer { command, publish })
+        });
         sync(&root, &manifest, dry_run, describer.as_ref(), out)?;
     }
 

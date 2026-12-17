@@ -173,6 +173,41 @@ fn discovery_is_routed_past_its_threshold_and_described() -> Result<()> {
 }
 
 #[test]
+fn overlay_describe_command_runs_without_the_flag() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.dependency["selection"] = json!({"mode": "discovery", "root": "skills"});
+    f.dependency["router_after"] = json!(1);
+    f.manifest()?;
+    write(
+        f.source.join("skills/beta/SKILL.md"),
+        "---\nname: beta\n---\n",
+    )?;
+    f.commit()?;
+    write(
+        f.root.join("deps.local.yaml"),
+        "version: 1\ndefaults:\n  describe_command: echo Use for overlay things.\n",
+    )?;
+    let router = f.root.join("_managed/example/SKILL.md");
+    assert!(f.sync()?.contains("DESCRIBE example"));
+    assert!(
+        fs::read_to_string(&router)
+            .unwrap()
+            .contains("Use for overlay things.")
+    );
+
+    // The flag wins over the overlay.
+    fs::remove_file(f.root.join("router-descriptions.local.yaml")).unwrap();
+    success(&f.run("sync", &["--describe-command", "echo Use for flag things."])?);
+    assert!(
+        fs::read_to_string(&router)
+            .unwrap()
+            .contains("Use for flag things.")
+    );
+
+    Ok(())
+}
+
+#[test]
 fn hidden_discovery_dependency_without_router_stays_out_of_claude() -> Result<()> {
     let mut f = Fixture::new()?;
     f.dependency["selection"] = json!({"mode": "discovery", "root": "skills", "prefix": "x-"});

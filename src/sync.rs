@@ -139,6 +139,7 @@ fn prepare_sync(manifest: &Manifest, clones: &[PathBuf]) -> Result<PreparedSync>
     for (name, content) in [
         ("sync.rs", include_str!("sync.rs")),
         ("manifest.rs", include_str!("manifest.rs")),
+        ("manifest/overlay.rs", include_str!("manifest/overlay.rs")),
         ("generation.rs", include_str!("generation.rs")),
         ("tree.rs", include_str!("tree.rs")),
         ("git.rs", include_str!("git.rs")),

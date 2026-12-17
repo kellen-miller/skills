@@ -106,10 +106,32 @@ fn discovery_without_a_router_gets_one_past_the_threshold() -> Result<()> {
     );
     fs::remove_file(root.path().join("deps.local.yaml"))?;
 
+    // Only the overlay may name a describe command.
+    fs::write(
+        root.path().join("deps.local.yaml"),
+        json!({"version":1, "defaults":{"describe_command":" model-cli "}}).to_string(),
+    )?;
+    assert_eq!(
+        load_manifest(root.path())?.describe_command.as_deref(),
+        Some("model-cli")
+    );
+    fs::write(
+        root.path().join("deps.local.yaml"),
+        json!({"version":1, "defaults":{"describe_command":" "}}).to_string(),
+    )?;
+    assert!(
+        load_manifest(root.path())
+            .unwrap_err()
+            .to_string()
+            .contains("must be a command")
+    );
+    fs::remove_file(root.path().join("deps.local.yaml"))?;
+
     for (defaults, expected) in [
         (json!({"router_after":0}), "positive integer or false"),
         (json!({"router_after":true}), "positive integer or false"),
         (json!({"other":1}), "unknown keys"),
+        (json!({"describe_command":"model-cli"}), "unknown keys"),
     ] {
         manifest["defaults"] = defaults;
         fs::write(root.path().join("deps.yaml"), manifest.to_string())?;
