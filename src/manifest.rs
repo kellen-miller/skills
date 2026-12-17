@@ -549,12 +549,7 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
         });
     }
 
-    let selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
-    ensure!(
-        dependency.claude || selection.mode == "explicit" || dependency.router.is_some(),
-        "{context}.claude: false requires explicit selection or a router"
-    );
-    dependency.selection = selection;
+    dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
     Ok(dependency)
 }
 
@@ -667,7 +662,7 @@ fn normalize_selection(raw: &Value, context: &str, sparse: &[String]) -> Result<
     Ok(selection)
 }
 
-pub fn top_level_names(dependency: &Dependency) -> Vec<String> {
+fn top_level_names(dependency: &Dependency) -> Vec<String> {
     if let Some(router) = &dependency.router {
         return vec![router.name.clone()];
     }

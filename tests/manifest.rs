@@ -332,11 +332,6 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
             json!({"sparse":["other"]}),
             "outside sparse paths",
         ),
-        (
-            json!({"mode":"discovery","root":"skills"}),
-            json!({"claude":false}),
-            "requires explicit selection or a router",
-        ),
     ] {
         let mut dep = dependency();
         dep["selection"] = selection;

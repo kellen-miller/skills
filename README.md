@@ -161,7 +161,8 @@ up front. Routed skills cannot be invoked directly by name.
 
 Set `claude: false` on an entry to sync its skills without copying them into
 `~/.claude/skills`. This suits skills that a project already ships in its own
-`.claude/skills`. It requires `explicit` selection or a router.
+`.claude/skills`. It works with any selection: the sync records which folders
+each dependency installed, and `install-claude` skips those.
 
 ## Local-only changes
 

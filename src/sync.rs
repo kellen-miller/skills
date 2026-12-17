@@ -3,7 +3,7 @@ use crate::{
     git::{acquire_dependency, cache_root, run_git},
     lock::{
         DependencyInput, GenerationInputs, GenerationState, ResolvedDependency, SyncRecord,
-        render_sync_lock, sync_lock, write_sync_lock,
+        read_sync_lock, render_sync_lock, sync_lock, write_sync_lock,
     },
     manifest::{Dependency, Manifest, Mapping, Router},
     tree::{copy_skill_tree, directory_names, tree_fingerprint, trees_equal},
@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
     fs,
-    io::{Read, Write},
+    io::Write,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -44,16 +44,6 @@ struct PreparedSync {
     inputs: GenerationInputs,
     resolved: Vec<ResolvedDependency>,
     destinations: BTreeSet<String>,
-}
-
-fn read_previous_record(lock: &mut fs::File) -> Result<SyncRecord> {
-    let mut content = Vec::new();
-    lock.read_to_end(&mut content)?;
-    // Full-file parsing rejects torn shorter writes with trailing old metadata.
-    Ok(serde_json::from_slice::<SyncRecord>(&content)
-        .ok()
-        .filter(|record| record.version == 1)
-        .unwrap_or_default())
 }
 
 fn acquire_dependencies(dependencies: &[Dependency], cache: &Path) -> Result<Vec<PathBuf>> {
@@ -221,6 +211,14 @@ fn prepare_dependency(
         paths.push(mapping.source.clone());
     }
 
+    // Claude installation hides these folders when the dependency sets `claude: false`.
+    let installed: Vec<String> = match &dependency.router {
+        Some(router) => vec![router.name.clone()],
+        None => mappings
+            .iter()
+            .map(|mapping| mapping.destination.clone())
+            .collect(),
+    };
     if dependency.selection.mode == "discovery" {
         paths = dependency
             .selection
@@ -248,6 +246,7 @@ fn prepare_dependency(
             resolved: ResolvedDependency {
                 id: dependency.id.clone(),
                 path: dependency.path.clone(),
+                destinations: installed,
                 ..ResolvedDependency::default()
             },
         });
@@ -282,6 +281,7 @@ fn prepare_dependency(
             url: dependency.url.clone(),
             reference,
             commit: revisions[0].clone(),
+            destinations: installed,
             ..ResolvedDependency::default()
         },
     })
@@ -478,7 +478,7 @@ pub fn sync(root: &Path, manifest: &Manifest, dry_run: bool, out: &mut dyn Write
     let cache = cache_root()?;
     fs::create_dir_all(&cache)?;
     let _cache_lock = sync_lock(&cache)?;
-    let previous = read_previous_record(&mut lock)?;
+    let previous = read_sync_lock(&mut lock)?;
     let clones = acquire_dependencies(&manifest.dependencies, &cache)?;
     let temporary = Builder::new()
         .prefix(".skills-sync-")

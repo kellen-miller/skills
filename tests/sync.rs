@@ -795,3 +795,21 @@ fn claude_dry_run_preserves_files_and_hidden_dependency_removes_owned_skill() ->
 
     Ok(())
 }
+
+#[test]
+fn hidden_discovery_dependency_without_router_stays_out_of_claude() -> Result<()> {
+    let mut f = Fixture::new()?;
+    f.dependency["selection"] = json!({"mode": "discovery", "root": "skills", "prefix": "x-"});
+    f.dependency["claude"] = json!(false);
+    f.manifest()?;
+    f.sync()?;
+    assert!(f.root.join("_managed/x-alpha/SKILL.md").is_file());
+    f.claude(&[])?;
+    absent(f.target.join("x-alpha"))?;
+    f.dependency["claude"] = json!(true);
+    f.manifest()?;
+    f.claude(&[])?;
+    assert!(f.target.join("x-alpha/SKILL.md").is_file());
+
+    Ok(())
+}

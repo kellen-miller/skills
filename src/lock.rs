@@ -4,7 +4,7 @@ use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{File, OpenOptions},
-    io::{Seek, SeekFrom, Write},
+    io::{Read, Seek, SeekFrom, Write},
     path::Path,
 };
 
@@ -17,6 +17,9 @@ pub(crate) struct ResolvedDependency {
     #[serde(rename = "ref")]
     pub reference: String,
     pub commit: String,
+    /// Top-level folders this dependency installed under `_managed`.
+    #[serde(default)]
+    pub destinations: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +64,17 @@ pub(crate) fn sync_lock(root: &Path) -> Result<File> {
     }
 
     Ok(file)
+}
+
+pub(crate) fn read_sync_lock(lock: &mut File) -> Result<SyncRecord> {
+    let mut content = Vec::new();
+    lock.seek(SeekFrom::Start(0))?;
+    lock.read_to_end(&mut content)?;
+    // Full-file parsing rejects torn shorter writes with trailing old metadata.
+    Ok(serde_json::from_slice::<SyncRecord>(&content)
+        .ok()
+        .filter(|record| record.version == 1)
+        .unwrap_or_default())
 }
 
 pub(crate) fn render_sync_lock(record: &SyncRecord) -> Result<Vec<u8>> {
