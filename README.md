@@ -204,20 +204,11 @@ so the model runs only when a collection changes. If the command fails, the
 sync keeps the previous description and prints a `WARN`. A `router` block you
 write yourself is never replaced.
 
-This repository uses a small [GitHub Models](https://docs.github.com/en/github-models)
-model, through the `gh models` extension, in both places:
-
-```sh
-gh extension install github/gh-models
-skillctl sync --describe-command 'gh models run mistral-ai/ministral-3b'
-```
-
-The `Router descriptions` workflow runs the same command weekly and whenever
-`deps.yaml` changes on `main`, with `--publish-descriptions`. That flag stores
-the answers in the committed `router-descriptions.yaml` and is refused in a
-checkout that has a `deps.local.yaml`, so private entries never reach Git. The
-workflow opens a pull request with the new wording. A machine uses a published
-description until its own skills for that router differ.
+Where there is no `deps.local.yaml`, such as CI, add `--publish-descriptions`
+to store the answers in the committed `router-descriptions.yaml` instead. The
+flag is refused in a checkout that has a local overlay, so private entries
+never reach Git. A machine uses a published description until its own skills
+for that router differ.
 
 ### Keeping a dependency out of Claude Code
 
