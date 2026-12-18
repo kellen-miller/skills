@@ -137,25 +137,57 @@ upstream skills with the same name can coexist.
 ### Routers
 
 An agent loads the name and description of every installed skill into each
-session, so a collection of dozens crowds out the rest. Add a `router` to
-install the whole collection as a single skill:
+session, so a collection of dozens crowds out the rest. Past a threshold, a
+dependency is installed as a single router skill named after its `id`.
+
+The agent sees only that one skill. When it loads it, it gets an index of the
+collection and reads the one guide it needs. Routed skills cannot be invoked
+directly by name.
+
+Nobody writes a router. A discovery entry gets one once it finds more than
+five skills, because discovery can grow without anyone touching the manifest.
+Change the threshold for every discovery entry under `defaults`, or for one
+entry with `router_after`:
 
 ```yaml
-- id: example-collection
-  url: https://github.com/example/agent-skills.git
-  router:
-    name: example-skills
-    description: >-
-      Use for Example work: deploys, debugging, and billing questions.
-  selection:
-    mode: discovery
-    root: skills
+version: 1
+defaults:
+  router_after: 8        # default 5
+dependencies:
+  - id: example-collection
+    url: https://github.com/example/agent-skills.git
+    router_after: false  # never route this one
+    selection:
+      mode: discovery
+      root: skills
 ```
 
-The agent sees only `example-skills`. When it loads that skill, it gets an
-index of the collection and reads the one guide it needs. Write the description
-to cover everything the collection handles, because that is all the agent sees
-up front. Routed skills cannot be invoked directly by name.
+`router_after: 0` always routes. An explicit entry is routed only when it sets
+its own `router_after`. `defaults` in `deps.local.yaml` overrides `deps.yaml`.
+
+#### Router descriptions
+
+The description is all the agent sees up front, so a model writes it from the
+skills behind the router. Name the command that runs the model in
+`deps.local.yaml`:
+
+```yaml
+version: 1
+defaults:
+  describe_command: codex exec --model gpt-6-luna --ephemeral --skip-git-repo-check --sandbox read-only -c model_reasoning_effort=low -
+```
+
+The command receives a prompt on standard input, listing each skill's name and
+description, and prints one sentence. Those summaries go to whatever the
+command calls, so pick a model you may send private skills to. `deps.yaml`
+cannot set the command: a reviewed manifest never runs one on your machine.
+`skillctl sync --describe-command '...'` overrides it for one run.
+
+The sentence is kept in `.skillctl.lock` with a fingerprint of the skills it
+was written for, and reused until that set changes, so the model runs only
+when a collection changes. If the command fails, the sync keeps the previous
+description and prints a `WARN`. With no command, the description is the list
+of skill names and the sync prints a `NOTE`.
 
 ### Keeping a dependency out of Claude Code
 
@@ -190,7 +222,7 @@ extend:   # more skills from an explicit dependency in deps.yaml
       - source: skills/another-skill
         destination: another-skill
 remove:   # dependencies from deps.yaml to skip
-  - googleworkspace-cli
+  - google-workspace-skills
 ```
 
 A `path` entry reads a local directory in place, for skills a tool generates

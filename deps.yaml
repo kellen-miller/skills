@@ -1,16 +1,11 @@
 version: 1
 dependencies:
-  - id: anneal
+  - id: anneal-skills
     url: https://github.com/google/anneal.git
     sparse:
       - skills
       - trusted/cargo-anneal/skills
-    router:
-      name: anneal-skills
-      description: >-
-        Use for Anneal formal verification of Rust in Lean 4: cargo-anneal
-        setup and verify, receipts, spec authoring, proof scaling and
-        boundary audits.
+    router_after: 0
     selection:
       mode: explicit
       include:
@@ -22,16 +17,10 @@ dependencies:
           destination: spec-authoring
         - source: trusted/cargo-anneal/skills/cargo-anneal
           destination: cargo-anneal
-  - id: aws-agent-toolkit
+  - id: aws-skills
     url: https://github.com/aws/agent-toolkit-for-aws.git
     sparse:
       - skills
-    router:
-      name: aws-skills
-      description: >-
-        Use for AWS design, deployment, operations, security, debugging and
-        costs across compute, storage, networking, databases, streaming, AI,
-        IaC and resilience.
     selection:
       mode: discovery
       roots:
@@ -87,12 +76,6 @@ dependencies:
     url: https://github.com/microsoft/azure-skills.git
     sparse:
       - skills
-    router:
-      name: azure-skills
-      description: >-
-        Use for Azure deployment, migration, diagnostics, infrastructure, AKS,
-        App Service, storage, messaging, Kusto, Foundry, Entra, quotas,
-        compliance and reliability.
     selection:
       mode: discovery
       root: skills
@@ -100,12 +83,6 @@ dependencies:
     url: https://github.com/cloudflare/skills.git
     sparse:
       - skills
-    router:
-      name: cloudflare-skills
-      description: >-
-        Use for Cloudflare: Workers, Wrangler, Durable Objects, Agents SDK,
-        Sandbox, Cloudflare One, email, Turnstile, Next.js, performance and
-        profiling.
     selection:
       mode: discovery
       roots:
@@ -118,15 +95,10 @@ dependencies:
             - gateway-workers
             - programmable-flow-protection
             - workers-development
-  - id: datadog-pup
+  - id: datadog-skills
     url: https://github.com/DataDog/pup.git
     sparse:
       - skills
-    router:
-      name: datadog-skills
-      description: >-
-        Use for Datadog via pup: logs, APM, monitors, debugger, Symbol DB,
-        IDP, docs, flaky tests, PR triage, issues and API code.
     selection:
       mode: discovery
       roots:
@@ -143,28 +115,17 @@ dependencies:
       include:
         - source: skills/deburr
           destination: deburr
-  - id: googleworkspace-cli
+  - id: google-workspace-skills
     url: https://github.com/googleworkspace/cli.git
     sparse:
       - skills
-    router:
-      name: google-workspace-skills
-      description: >-
-        Use for Google Workspace via gws: Gmail, Calendar, Drive, Docs,
-        Sheets, Slides, Chat, Meet, Forms, Tasks, Keep, Classroom, Apps Script
-        and admin reports.
     selection:
       mode: discovery
       root: skills
-  - id: grafana-gcx
+  - id: grafana-skills
     url: https://github.com/grafana/gcx.git
     sparse:
       - claude-plugin/skills
-    router:
-      name: grafana-skills
-      description: >-
-        Use for Grafana via gcx: dashboards, alerts, SLOs, synthetic checks,
-        on-call triage, entity graphs and agent observability.
     selection:
       mode: discovery
       roots:

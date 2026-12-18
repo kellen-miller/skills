@@ -1,9 +1,10 @@
 use crate::{
-    generation::{route_guides, set_skill_name, write_router},
+    describe::{MemberSummary, members_fingerprint, name_based_description, run_describe_command},
+    generation::{route_guides, set_skill_name, skill_summary, write_router},
     git::{acquire_dependency, cache_root, run_git},
     lock::{
-        DependencyInput, GenerationInputs, GenerationState, ResolvedDependency, SyncRecord,
-        read_sync_lock, render_sync_lock, sync_lock, write_sync_lock,
+        DependencyInput, GenerationInputs, GenerationState, ResolvedDependency, RouterDescription,
+        SyncRecord, read_sync_lock, render_sync_lock, sync_lock, write_sync_lock,
     },
     manifest::{Dependency, Manifest, Mapping, Router},
     tree::{copy_skill_tree, directory_names, tree_fingerprint, trees_equal},
@@ -11,7 +12,7 @@ use crate::{
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -31,16 +32,27 @@ struct SelectedSkill {
     routed: bool,
 }
 
+/// A router that applies to this sync, with the skills behind it.
+struct RoutedCollection {
+    router: Router,
+    members: Vec<RoutedMember>,
+}
+
+struct RoutedMember {
+    name: String,
+    source: PathBuf,
+}
+
 struct PreparedDependency {
     selected: Vec<SelectedSkill>,
-    router: Option<(Router, Vec<String>)>,
+    router: Option<RoutedCollection>,
     input: DependencyInput,
     resolved: ResolvedDependency,
 }
 
 struct PreparedSync {
     selected: Vec<SelectedSkill>,
-    routers: Vec<(Router, Vec<String>)>,
+    routers: Vec<RoutedCollection>,
     inputs: GenerationInputs,
     resolved: Vec<ResolvedDependency>,
     destinations: BTreeSet<String>,
@@ -115,11 +127,13 @@ fn prepare_sync(manifest: &Manifest, clones: &[PathBuf]) -> Result<PreparedSync>
     for (name, content) in [
         ("sync.rs", include_str!("sync.rs")),
         ("manifest.rs", include_str!("manifest.rs")),
+        ("manifest/overlay.rs", include_str!("manifest/overlay.rs")),
         ("generation.rs", include_str!("generation.rs")),
         ("tree.rs", include_str!("tree.rs")),
         ("git.rs", include_str!("git.rs")),
         ("lock.rs", include_str!("lock.rs")),
         ("claude.rs", include_str!("claude.rs")),
+        ("describe.rs", include_str!("describe.rs")),
         ("lock.json.j2", include_str!("../templates/lock.json.j2")),
         ("router.md.j2", include_str!("../templates/router.md.j2")),
         ("index.md.j2", include_str!("../templates/index.md.j2")),
@@ -133,6 +147,7 @@ fn prepare_sync(manifest: &Manifest, clones: &[PathBuf]) -> Result<PreparedSync>
         generator: format!("skillctl-rust:{}", hex::encode(generator.finalize())),
         durable_roots: manifest.durable_roots.clone(),
         dependencies: Vec::new(),
+        router_descriptions: BTreeMap::new(),
     };
     inputs.durable_roots.sort();
     let durable: BTreeSet<_> = manifest.durable_roots.iter().cloned().collect();
@@ -164,16 +179,12 @@ fn prepare_dependency(
     destinations: &mut BTreeSet<String>,
 ) -> Result<PreparedDependency> {
     let mappings = dependency_mappings(dependency, clone)?;
-    let router = dependency.router.as_ref().map(|router| {
-        (
-            router.clone(),
-            mappings
-                .iter()
-                .map(|mapping| mapping.destination.clone())
-                .collect(),
-        )
-    });
-    if let Some((router, _)) = &router {
+    // The one routing gate: the router applies only past its threshold.
+    let router = dependency
+        .router
+        .as_ref()
+        .filter(|router| mappings.len() > router.after as usize);
+    if let Some(router) = router {
         ensure!(
             !durable.contains(&router.name) && destinations.insert(router.name.clone()),
             "duplicate destination or authored skill collision: {}",
@@ -186,7 +197,7 @@ fn prepare_dependency(
     let mut paths = Vec::new();
     let mut has_symlinks = false;
     for mapping in &mappings {
-        let relative = if let Some(router) = &dependency.router {
+        let relative = if let Some(router) = router {
             PathBuf::from(&router.name)
                 .join("skills")
                 .join(&mapping.destination)
@@ -206,13 +217,23 @@ fn prepare_dependency(
             source,
             relative,
             repository: clone.to_owned(),
-            routed: dependency.router.is_some(),
+            routed: router.is_some(),
         });
         paths.push(mapping.source.clone());
     }
 
+    let routed = router.map(|router| RoutedCollection {
+        router: router.clone(),
+        members: mappings
+            .iter()
+            .map(|mapping| RoutedMember {
+                name: mapping.destination.clone(),
+                source: clone.join(&mapping.source),
+            })
+            .collect(),
+    });
     // Claude installation hides these folders when the dependency sets `claude: false`.
-    let installed: Vec<String> = match &dependency.router {
+    let installed: Vec<String> = match router {
         Some(router) => vec![router.name.clone()],
         None => mappings
             .iter()
@@ -238,7 +259,7 @@ fn prepare_dependency(
             .collect::<Result<Vec<_>>>()?;
         return Ok(PreparedDependency {
             selected,
-            router,
+            router: routed,
             input: DependencyInput {
                 config: dependency.clone(),
                 trees,
@@ -271,7 +292,7 @@ fn prepare_dependency(
     };
     Ok(PreparedDependency {
         selected,
-        router,
+        router: routed,
         input: DependencyInput {
             config: dependency.clone(),
             trees: revisions[1..].to_vec(),
@@ -380,7 +401,7 @@ fn dependency_mappings(dependency: &Dependency, clone: &Path) -> Result<Vec<Mapp
 fn stage_generated_skills(
     stage: &Path,
     selected: Vec<SelectedSkill>,
-    routers: Vec<(Router, Vec<String>)>,
+    routers: Vec<RoutedCollection>,
 ) -> Result<()> {
     for skill in selected {
         let target = stage.join(&skill.relative);
@@ -400,8 +421,13 @@ fn stage_generated_skills(
         }
     }
 
-    for (router, members) in routers {
-        write_router(&stage.join(&router.name), &router, &members)?;
+    for routed in routers {
+        let members: Vec<_> = routed
+            .members
+            .into_iter()
+            .map(|member| member.name)
+            .collect();
+        write_router(&stage.join(&routed.router.name), &routed.router, &members)?;
     }
 
     Ok(())
@@ -473,7 +499,13 @@ fn publish_generation(
 ///
 /// Returns an error when dependency acquisition, source validation, generation,
 /// or publication fails.
-pub fn sync(root: &Path, manifest: &Manifest, dry_run: bool, out: &mut dyn Write) -> Result<()> {
+pub fn sync(
+    root: &Path,
+    manifest: &Manifest,
+    dry_run: bool,
+    describe_command: Option<&str>,
+    out: &mut dyn Write,
+) -> Result<()> {
     let mut lock = sync_lock(root)?;
     let cache = cache_root()?;
     fs::create_dir_all(&cache)?;
@@ -485,7 +517,58 @@ pub fn sync(root: &Path, manifest: &Manifest, dry_run: bool, out: &mut dyn Write
         .tempdir_in(root.parent().context("skills root has no parent")?)?;
     let stage = temporary.path().join("_managed");
     fs::create_dir(&stage)?;
-    let prepared = prepare_sync(manifest, &clones)?;
+    let mut prepared = prepare_sync(manifest, &clones)?;
+
+    // A router's description comes from a model. Reuse the lock's when it was written for this
+    // exact skill set, ask the describe command otherwise, and fall back to an older one or names.
+    for routed in &mut prepared.routers {
+        let name = routed.router.name.clone();
+        let mut members = Vec::new();
+        for member in &routed.members {
+            members.push(MemberSummary {
+                name: member.name.clone(),
+                summary: skill_summary(&fs::read(member.source.join("SKILL.md"))?)?,
+            });
+        }
+
+        let skills = members_fingerprint(&members);
+        let mut described = previous
+            .state
+            .inputs
+            .router_descriptions
+            .get(&name)
+            .cloned();
+        if described
+            .as_ref()
+            .is_none_or(|described| described.skills != skills)
+        {
+            match describe_command.filter(|_| !dry_run) {
+                Some(command) => match run_describe_command(command, &name, &members) {
+                    Ok(description) => {
+                        writeln!(out, "DESCRIBE {name}")?;
+                        described = Some(RouterDescription {
+                            skills,
+                            description,
+                        });
+                    }
+                    Err(error) => writeln!(out, "WARN {name}: {error:#}")?,
+                },
+                None => writeln!(
+                    out,
+                    "NOTE {name}: router description is missing or out of date; set \
+                     defaults.describe_command in deps.local.yaml to write one"
+                )?,
+            }
+        }
+
+        let described = described.unwrap_or_else(|| RouterDescription {
+            skills: String::new(),
+            description: name_based_description(&name, &members),
+        });
+        routed.router.description.clone_from(&described.description);
+        prepared.inputs.router_descriptions.insert(name, described);
+    }
+
     let current = root.join("_managed");
     let live_fingerprint = tree_fingerprint(&current)?;
     let state = GenerationState {
