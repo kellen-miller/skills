@@ -24,4 +24,4 @@ jobs:
         uses: kellen-miller/ci/.github/actions/code-duplication@ed8812e8888564ff5e2af83583cf3f4a17ce918f # v3.0.1
         with:
           # renovate: datasource=crate depName=jscpd versioning=semver
-          version: '5.4.3'
+          version: '5.4.4'
