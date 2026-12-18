@@ -63,7 +63,6 @@ fn load_modes_defaults_and_authored_roots() -> Result<()> {
     let mut explicit = dependency();
     explicit["ref"] = Value::Null;
     explicit["sparse"] = Value::Null;
-    explicit["router"] = Value::Null;
     let discovery = json!({"id":"discover", "url":"https://github.com/example/discover.git", "sparse":["skills"], "selection":{"mode":"discovery", "root":"skills", "exclude":["skip"]}});
     let root = fixture(&json!([explicit, discovery]), None)?;
     for name in ["z-authored", "a-authored", "_managed"] {
@@ -141,24 +140,8 @@ fn rejects_invalid_dependency_fields_without_mutating_managed_output() -> Result
         ),
         (
             "/router",
-            json!({"name":"vendor","description":"Vendor","unknown":true}),
-            "unknown keys",
-        ),
-        ("/router", json!({"name":"vendor"}), "missing keys"),
-        (
-            "/router",
-            json!({"name":"vendor","description":" \n "}),
-            "description must be a string",
-        ),
-        (
-            "/router",
-            json!({"name":"vendor","description":12}),
-            "description must be a string",
-        ),
-        (
-            "/router",
-            json!({"name":"../x","description":"Vendor"}),
-            "safe directory name",
+            json!({"name":"vendor","description":"Vendor"}),
+            "router is no longer written by hand",
         ),
     ];
     for (pointer, value, expected) in cases {
@@ -232,29 +215,6 @@ fn rejects_unsafe_paths_and_names() -> Result<()> {
             );
         }
     }
-
-    Ok(())
-}
-
-#[test]
-fn discovery_roots_carry_their_own_prefix_and_exclude() -> Result<()> {
-    let mut dep = dependency();
-    dep["selection"] = json!({"mode":"discovery","roots":[
-        {"path":"apps/one/skills","prefix":"one-","exclude":["skip"]},
-        {"path":"apps/two/skills"}
-    ]});
-    let root = fixture(&json!([dep]), None)?;
-    let roots = load_manifest(root.path())?.dependencies[0]
-        .selection
-        .roots
-        .clone();
-    assert_eq!(roots.len(), 2);
-    assert_eq!(roots[0].path, "apps/one/skills");
-    assert_eq!(roots[0].prefix, "one-");
-    assert_eq!(roots[0].exclude, ["skip"]);
-    assert_eq!(roots[1].path, "apps/two/skills");
-    assert!(roots[1].prefix.is_empty());
-    assert!(roots[1].exclude.is_empty());
 
     Ok(())
 }
@@ -350,17 +310,8 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
     let mut dep = dependency();
     dep["selection"] = json!({"mode":"discovery","root":"."});
     dep["claude"] = json!(false);
-    dep["router"] = json!({"name":"vendor","description":"Use for  vendor\n work."});
     let root = fixture(&json!([dep]), None)?;
     let manifest = load_manifest(root.path()).unwrap();
-    assert_eq!(
-        manifest.dependencies[0]
-            .router
-            .as_ref()
-            .unwrap()
-            .description,
-        "Use for vendor work."
-    );
     assert!(!manifest.dependencies[0].claude);
 
     Ok(())
@@ -603,7 +554,7 @@ fn overlay_cannot_extend_discovery_escape_sparse_or_reuse_routed_destination() -
             .contains("outside example sparse paths")
     );
     let mut routed = dependency();
-    routed["router"] = json!({"name":"vendor","description":"Vendor"});
+    routed["router_after"] = json!(0);
     let extension = json!({"version":1,"extend":[{"id":"example","include":[{"source":"skills/beta","destination":"alpha"}]}]});
     let root = fixture(&json!([routed.clone()]), Some(extension))?;
     assert!(
@@ -613,8 +564,8 @@ fn overlay_cannot_extend_discovery_escape_sparse_or_reuse_routed_destination() -
             .contains("duplicate destination")
     );
     let root = fixture(&json!([routed]), None)?;
-    fs::create_dir(root.path().join("vendor")).unwrap();
-    fs::write(root.path().join("vendor/SKILL.md"), "authored").unwrap();
+    fs::create_dir(root.path().join("example")).unwrap();
+    fs::write(root.path().join("example/SKILL.md"), "authored").unwrap();
     assert!(
         load_manifest(root.path())
             .unwrap_err()

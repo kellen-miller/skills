@@ -5,11 +5,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+mod overlay;
+
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub dependencies: Vec<Dependency>,
     pub durable_roots: Vec<String>,
+    /// This machine's command for describing routers, from `deps.local.yaml`.
+    pub describe_command: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -57,12 +61,20 @@ pub struct Mapping {
     pub destination: String,
 }
 
+/// The one skill a large dependency is installed as. Nobody writes it: the sync names it after
+/// the dependency and asks a model for its description.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Router {
     pub name: String,
+    /// Empty in the manifest; the sync fills it in.
     pub description: String,
+    /// The router applies only when the dependency selects more skills than this.
+    pub after: u32,
 }
+
+/// Skills a discovery dependency may install directly before `skillctl` routes it.
+const DEFAULT_ROUTER_AFTER: u32 = 5;
 
 /// Validate both manifests before acquiring repositories or publishing output.
 ///
@@ -73,18 +85,74 @@ pub struct Router {
 pub fn load_manifest(root: &Path) -> Result<Manifest> {
     let base = read_manifest_mapping(
         &root.join("deps.yaml"),
-        &["version", "dependencies"],
+        &["version", "defaults", "dependencies"],
         &["version", "dependencies"],
     )?;
     ensure!(version_one(&base["version"]), "deps.yaml version must be 1");
+    let overlay_path = root.join("deps.local.yaml");
+    let overlay = if overlay_path
+        .try_exists()
+        .context("cannot read deps.local.yaml")?
+    {
+        let overlay = read_manifest_mapping(
+            &overlay_path,
+            &["version", "defaults", "add", "extend", "remove"],
+            &["version"],
+        )?;
+        ensure!(
+            version_one(&overlay["version"]),
+            "deps.local.yaml version must be 1"
+        );
+        Some(overlay)
+    } else {
+        None
+    };
+
+    // The overlay's default wins, so one machine can change the threshold for every dependency.
+    // Only the overlay may name a command: the reviewed manifest must not run one on every machine.
+    let mut router_after = Some(DEFAULT_ROUTER_AFTER);
+    let mut describe_command = None;
+    for (name, mapping, allowed) in [
+        ("deps.yaml", Some(&base), &["router_after"][..]),
+        (
+            "deps.local.yaml",
+            overlay.as_ref(),
+            &["router_after", "describe_command"][..],
+        ),
+    ] {
+        if let Some(raw) = mapping.and_then(|mapping| mapping.get("defaults")) {
+            let context = format!("{name}.defaults");
+            let defaults = manifest_mapping(raw, &context, allowed, &[])?;
+            if let Some(raw) = defaults.get("router_after") {
+                router_after = normalize_router_after(raw, &format!("{context}.router_after"))?;
+            }
+
+            if let Some(raw) = defaults.get("describe_command") {
+                let command = raw.as_str().map(str::trim).unwrap_or_default();
+                ensure!(
+                    !command.is_empty(),
+                    "{context}.describe_command must be a command"
+                );
+                describe_command = Some(command.to_owned());
+            }
+        }
+    }
+
     let raw = base["dependencies"]
         .as_sequence()
         .context("deps.yaml dependencies must be a list")?;
-    let mut manifest = Manifest::default();
+    let mut manifest = Manifest {
+        describe_command,
+        ..Manifest::default()
+    };
     let mut base_ids = HashSet::new();
     for (index, raw) in raw.iter().enumerate() {
-        let dependency =
-            normalize_dependency(raw, &format!("deps.yaml.dependencies[{index}]"), true)?;
+        let dependency = normalize_dependency(
+            raw,
+            &format!("deps.yaml.dependencies[{index}]"),
+            true,
+            router_after,
+        )?;
         ensure!(
             base_ids.insert(dependency.id.clone()),
             "deps.yaml contains duplicate dependency IDs"
@@ -92,150 +160,13 @@ pub fn load_manifest(root: &Path) -> Result<Manifest> {
         manifest.dependencies.push(dependency);
     }
 
-    apply_overlay(root, &mut manifest, &base_ids)?;
+    if let Some(overlay) = &overlay {
+        overlay::apply_overlay(overlay, &mut manifest, &base_ids, router_after)?;
+    }
+
     collect_authored_roots(root, &mut manifest)?;
     validate_destinations(&manifest)?;
     Ok(manifest)
-}
-
-struct OverlaySections {
-    additions: Vec<Value>,
-    extensions: Vec<Value>,
-    removals: Vec<Value>,
-}
-
-fn apply_overlay(root: &Path, manifest: &mut Manifest, base_ids: &HashSet<String>) -> Result<()> {
-    let overlay_path = root.join("deps.local.yaml");
-    if !overlay_path
-        .try_exists()
-        .context("cannot read deps.local.yaml")?
-    {
-        return Ok(());
-    }
-
-    let overlay = read_manifest_mapping(
-        &overlay_path,
-        &["version", "add", "extend", "remove"],
-        &["version"],
-    )?;
-    ensure!(
-        version_one(&overlay["version"]),
-        "deps.local.yaml version must be 1"
-    );
-    let sections = overlay_sections(&overlay)?;
-    add_dependencies(manifest, &sections.additions)?;
-
-    let by_id = manifest
-        .dependencies
-        .iter()
-        .enumerate()
-        .map(|(index, dependency)| (dependency.id.clone(), index))
-        .collect();
-    extend_dependencies(manifest, &by_id, &sections.extensions)?;
-    remove_dependencies(manifest, base_ids, &sections.removals)
-}
-
-fn overlay_sections(overlay: &YamlMapping) -> Result<OverlaySections> {
-    let section = |name: &str, missing_message: &str| -> Result<Vec<Value>> {
-        match overlay.get(name) {
-            Some(value) => Ok(value
-                .as_sequence()
-                .with_context(|| missing_message.to_owned())?
-                .clone()),
-            None => Ok(Vec::new()),
-        }
-    };
-
-    Ok(OverlaySections {
-        additions: section("add", "deps.local.yaml add and extend must be lists")?,
-        extensions: section("extend", "deps.local.yaml add and extend must be lists")?,
-        removals: section("remove", "deps.local.yaml remove must be a list")?,
-    })
-}
-
-fn add_dependencies(manifest: &mut Manifest, additions: &[Value]) -> Result<()> {
-    let mut ids: HashSet<_> = manifest
-        .dependencies
-        .iter()
-        .map(|dependency| dependency.id.clone())
-        .collect();
-    for (index, raw) in additions.iter().enumerate() {
-        let addition = normalize_dependency(raw, &format!("deps.local.yaml.add[{index}]"), false)?;
-        ensure!(
-            ids.insert(addition.id.clone()),
-            "deps.local.yaml add redefines dependency {}",
-            addition.id
-        );
-        manifest.dependencies.push(addition);
-    }
-
-    Ok(())
-}
-
-fn extend_dependencies(
-    manifest: &mut Manifest,
-    by_id: &HashMap<String, usize>,
-    extensions: &[Value],
-) -> Result<()> {
-    for (index, raw) in extensions.iter().enumerate() {
-        let context = format!("deps.local.yaml.extend[{index}]");
-        let extension = manifest_mapping(raw, &context, &["id", "include"], &["id", "include"])?;
-        let id = normalized_name(&extension["id"], &format!("{context}.id"))?;
-        let dependency_index = by_id
-            .get(&id)
-            .with_context(|| format!("deps.local.yaml extend names unknown dependency {id}"))?;
-        let dependency = &mut manifest.dependencies[*dependency_index];
-        ensure!(
-            dependency.selection.mode == "explicit",
-            "deps.local.yaml cannot extend discovery dependency {id}"
-        );
-        let extra = normalize_include(&extension["include"], &format!("{context}.include"))?;
-        for mapping in &extra {
-            ensure!(
-                dependency.sparse.is_empty() || beneath_sparse(&mapping.source, &dependency.sparse),
-                "deps.local.yaml source {} is outside {id} sparse paths",
-                mapping.source
-            );
-            ensure!(
-                !dependency.selection.include.contains(mapping),
-                "deps.local.yaml repeats a mapping for {id}"
-            );
-            ensure!(
-                !dependency
-                    .selection
-                    .include
-                    .iter()
-                    .any(|existing| existing.destination == mapping.destination),
-                "duplicate destination {} in {id}",
-                mapping.destination
-            );
-        }
-
-        dependency.selection.include.extend(extra);
-    }
-
-    Ok(())
-}
-
-fn remove_dependencies(
-    manifest: &mut Manifest,
-    base_ids: &HashSet<String>,
-    removals: &[Value],
-) -> Result<()> {
-    let mut removed = HashSet::new();
-    for (index, raw) in removals.iter().enumerate() {
-        let id = normalized_name(raw, &format!("deps.local.yaml.remove[{index}]"))?;
-        ensure!(
-            base_ids.contains(&id),
-            "deps.local.yaml remove names unknown base dependency {id}"
-        );
-        removed.insert(id);
-    }
-
-    manifest
-        .dependencies
-        .retain(|dependency| !removed.contains(&dependency.id));
-    Ok(())
 }
 
 fn collect_authored_roots(root: &Path, manifest: &mut Manifest) -> Result<()> {
@@ -439,7 +370,24 @@ fn normalize_include(raw: &Value, context: &str) -> Result<Vec<Mapping>> {
     Ok(result)
 }
 
-fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Dependency> {
+/// Read a routing threshold: a skill count, where 0 always routes, or `false` for never.
+fn normalize_router_after(raw: &Value, context: &str) -> Result<Option<u32>> {
+    if raw.as_bool() == Some(false) {
+        return Ok(None);
+    }
+
+    raw.as_u64()
+        .and_then(|after| u32::try_from(after).ok())
+        .map(Some)
+        .with_context(|| format!("{context} must be a skill count or false"))
+}
+
+fn normalize_dependency(
+    raw: &Value,
+    context: &str,
+    base: bool,
+    default_router_after: Option<u32>,
+) -> Result<Dependency> {
     let item = manifest_mapping(
         raw,
         context,
@@ -452,6 +400,7 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
             "selection",
             "claude",
             "router",
+            "router_after",
         ],
         &["id", "selection"],
     )?;
@@ -532,24 +481,26 @@ fn normalize_dependency(raw: &Value, context: &str, base: bool) -> Result<Depend
             .with_context(|| format!("{context}.claude must be a boolean"))?;
     }
 
-    if let Some(raw_router) = item.get("router").filter(|value| !value.is_null()) {
-        let router = manifest_mapping(
-            raw_router,
-            &format!("{context}.router"),
-            &["name", "description"],
-            &["name", "description"],
-        )?;
-        let description = router["description"]
-            .as_str()
-            .filter(|description| !description.trim().is_empty())
-            .with_context(|| format!("{context}.router.description must be a string"))?;
+    ensure!(
+        item.get("router").is_none(),
+        "{context}.router is no longer written by hand; set router_after to route past a skill count"
+    );
+    dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
+    // Only discovery inherits the default, because it can grow without a manifest change. An
+    // explicit dependency is routed when it sets its own threshold.
+    let router_after = match item.get("router_after") {
+        Some(raw) => normalize_router_after(raw, &format!("{context}.router_after"))?,
+        None if dependency.selection.mode == "discovery" => default_router_after,
+        None => None,
+    };
+    if let Some(after) = router_after {
         dependency.router = Some(Router {
-            name: normalized_name(&router["name"], &format!("{context}.router.name"))?,
-            description: description.split_whitespace().collect::<Vec<_>>().join(" "),
+            name: dependency.id.clone(),
+            description: String::new(),
+            after,
         });
     }
 
-    dependency.selection = normalize_selection(&item["selection"], context, &dependency.sparse)?;
     Ok(dependency)
 }
 
@@ -662,21 +613,25 @@ fn normalize_selection(raw: &Value, context: &str, sparse: &[String]) -> Result<
     Ok(selection)
 }
 
+/// Every top-level folder the dependency may install, known before its repository is read.
 fn top_level_names(dependency: &Dependency) -> Vec<String> {
+    let mut names = Vec::new();
     if let Some(router) = &dependency.router {
-        return vec![router.name.clone()];
+        names.push(router.name.clone());
+        // Past a threshold the router may not apply, leaving the skills at the top level.
+        if router.after == 0 {
+            return names;
+        }
     }
 
-    if dependency.selection.mode == "explicit" {
-        return dependency
+    names.extend(
+        dependency
             .selection
             .include
             .iter()
-            .map(|mapping| mapping.destination.clone())
-            .collect();
-    }
-
-    Vec::new()
+            .map(|mapping| mapping.destination.clone()),
+    );
+    names
 }
 
 /// Preserve YAML 1.1 booleans without coercing quoted or explicitly tagged strings.
