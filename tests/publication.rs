@@ -120,6 +120,7 @@ fn public_manifest_contains_only_reviewed_public_dependencies() {
         "grafana-skills",
         "anneal-skills",
         "unsafe-rust",
+        "icm-architect",
     ]
     .into_iter()
     .collect();
