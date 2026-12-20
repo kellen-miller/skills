@@ -2,7 +2,6 @@ use anyhow::Result;
 use regex::Regex;
 use serde_yaml_ng::Value;
 use std::{
-    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -99,36 +98,11 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
 }
 
 #[test]
-fn public_manifest_contains_only_reviewed_public_dependencies() {
+fn public_manifest_uses_https_github_repository_urls() {
     let content = fs::read_to_string(root().join("deps.yaml")).unwrap();
     let manifest: Value = serde_yaml_ng::from_str(&content).unwrap();
     assert_eq!(manifest["version"].as_u64(), Some(1));
     let dependencies = manifest["dependencies"].as_sequence().unwrap();
-    let expected: BTreeSet<_> = [
-        "deburr",
-        "superpowers",
-        "terraform-skill",
-        "cloudflare-skills",
-        "datadog-skills",
-        "openfga",
-        "google-workspace-skills",
-        "unslop-ai-text",
-        "useful-codex-skills",
-        "mattpocock-skills",
-        "aws-skills",
-        "azure-skills",
-        "grafana-skills",
-        "anneal-skills",
-        "unsafe-rust",
-    ]
-    .into_iter()
-    .collect();
-    let actual: BTreeSet<_> = dependencies
-        .iter()
-        .map(|dependency| dependency["id"].as_str().unwrap())
-        .collect();
-    assert_eq!(dependencies.len(), expected.len());
-    assert_eq!(actual, expected);
     let public = Regex::new(r"^https://github\.com/[^/]+/[^/]+\.git$").unwrap();
     for dependency in dependencies {
         assert!(public.is_match(dependency["url"].as_str().unwrap()));

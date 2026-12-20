@@ -135,6 +135,13 @@ dependencies:
             - grafana-pages
             - kg-tune-insights
             - map-source-code
+  - id: icm-architect
+    url: https://github.com/RinDig/icm-architect.git
+    selection:
+      mode: explicit
+      include:
+        - source: .
+          destination: icm-architect
   - id: mattpocock-skills
     url: https://github.com/mattpocock/skills.git
     sparse:
