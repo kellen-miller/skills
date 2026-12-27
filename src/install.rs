@@ -12,7 +12,7 @@ use std::{
     path::Path,
 };
 
-struct ClaudePlan {
+struct InstallPlan {
     stage: tempfile::TempDir,
     sources: BTreeMap<String, std::path::PathBuf>,
     owned: BTreeSet<String>,
@@ -21,9 +21,10 @@ struct ClaudePlan {
     removed: Vec<String>,
 }
 
-pub(crate) fn install_claude(
+pub(crate) fn install_skills(
     root: &Path,
     manifest: &Manifest,
+    for_claude: bool,
     target: &Path,
     dry_run: bool,
     out: &mut dyn Write,
@@ -38,11 +39,11 @@ pub(crate) fn install_claude(
             manifest
                 .dependencies
                 .iter()
-                .any(|dependency| dependency.id == resolved.id && !dependency.claude)
+                .any(|dependency| for_claude && dependency.id == resolved.id && !dependency.claude)
         })
         .flat_map(|resolved| resolved.destinations)
         .collect();
-    let plan = stage_claude_install(root, manifest, &hidden, target)?;
+    let plan = stage_install(root, manifest, &hidden, target)?;
     let owned_path = target.join(".skillctl-owned");
     for name in plan
         .changed
@@ -82,7 +83,7 @@ pub(crate) fn install_claude(
         let destination = target.join(&name);
         remove_owned(&destination)?;
         fs::rename(plan.stage.path().join(&name), destination)
-            .with_context(|| format!("cannot install Claude skill {name}"))?;
+            .with_context(|| format!("cannot install skill {name}"))?;
     }
 
     fs::write(
@@ -98,12 +99,12 @@ pub(crate) fn install_claude(
     Ok(())
 }
 
-fn stage_claude_install(
+fn stage_install(
     root: &Path,
     manifest: &Manifest,
     hidden: &BTreeSet<String>,
     target: &Path,
-) -> Result<ClaudePlan> {
+) -> Result<InstallPlan> {
     let mut sources: BTreeMap<_, _> = manifest
         .durable_roots
         .iter()
@@ -131,7 +132,7 @@ fn stage_claude_install(
     for name in &owned {
         ensure!(
             !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0']),
-            "unsafe Claude ownership entry: {name}"
+            "unsafe skill ownership entry: {name}"
         );
     }
 
@@ -176,7 +177,7 @@ fn stage_claude_install(
         .cloned()
         .collect();
     let names: BTreeSet<_> = sources.keys().cloned().collect();
-    Ok(ClaudePlan {
+    Ok(InstallPlan {
         stage,
         sources,
         owned,

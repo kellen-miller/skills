@@ -97,7 +97,10 @@ impl Fixture {
             .env("GIT_CONFIG_VALUE_0", SOURCE_URL)
             .env("GIT_TERMINAL_PROMPT", "0");
         if command == "sync" {
-            process.arg("--no-claude");
+            process
+                .arg("--no-claude")
+                .arg("--omp-target")
+                .arg(self.cache.join("omp"));
         } else {
             process.arg("--claude-target").arg(&self.target);
         }

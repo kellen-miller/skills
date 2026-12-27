@@ -67,7 +67,7 @@ Managed skills, as selected in `deps.yaml`:
 
 ```sh
 skillctl sync --dry-run    # show what a sync would add, update, or remove
-skillctl sync              # update _managed/, then install into Claude Code
+skillctl sync              # update _managed/, then install into Claude Code and omp
 skillctl install-claude    # only copy skills into ~/.claude/skills
 skillctl package-plugin    # bundle the authored skills as a plugin in dist/
 ```
@@ -229,6 +229,13 @@ A `path` entry reads a local directory in place, for skills a tool generates
 on the machine with no Git repository behind them. The path must be absolute or
 start with `~/`. It cannot set `ref` or `sparse`, and `deps.yaml` cannot use it.
 Edits to the selected folders are picked up on the next sync.
+
+## omp
+
+`skillctl sync` copies authored and managed skills into `~/.omp/agent/skills`
+one folder deep. Use `--omp-target PATH` to redirect installation or
+`--no-omp` to skip it. Both `--no-claude` and `claude: false` apply only
+to Claude Code. Each destination tracks its own files in `.skillctl-owned`.
 
 ## Claude Code
 

@@ -24,6 +24,8 @@ fn unchanged(before: &Metadata, path: impl AsRef<Path>) -> Result<()> {
 fn warm_sync_preserves_files_and_locked_inode() -> Result<()> {
     let f = Fixture::new()?;
     f.sync()?;
+    assert!(f.cache.join("omp/alpha/SKILL.md").is_file());
+    absent(&f.target)?;
     let installed = fs::metadata(f.installed()).unwrap();
     let lock = fs::metadata(f.lock_path()).unwrap();
     let output = f.sync()?;

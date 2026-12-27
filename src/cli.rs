@@ -1,4 +1,4 @@
-use crate::{claude::install_claude, manifest::load_manifest, plugin::package_plugin, sync::sync};
+use crate::{install::install_skills, manifest::load_manifest, plugin::package_plugin, sync::sync};
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use std::{
@@ -29,6 +29,10 @@ enum Commands {
         dry_run: bool,
         #[arg(long)]
         no_claude: bool,
+        #[arg(long)]
+        no_omp: bool,
+        #[arg(long)]
+        omp_target: Option<PathBuf>,
         /// Shell command that writes router descriptions: it reads a prompt on standard
         /// input and prints one sentence. Overrides `defaults.describe_command` in
         /// deps.local.yaml.
@@ -63,6 +67,19 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
+    let omp = match &cli.command {
+        Commands::Sync {
+            no_omp: false,
+            omp_target,
+            ..
+        } => Some(
+            omp_target
+                .clone()
+                .unwrap_or_else(|| home.join(".omp/agent/skills")),
+        ),
+        _ => None,
+    };
+
     let (root, target, dry_run, run_sync, no_claude, describe_command) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
@@ -71,6 +88,7 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
             describe_command,
             root,
             claude_target,
+            ..
         } => (
             root,
             claude_target,
@@ -92,10 +110,15 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         sync(&root, &manifest, dry_run, describe_command.as_deref(), out)?;
     }
 
+    if let Some(target) = omp {
+        install_skills(&root, &manifest, false, &target, dry_run, out)?;
+    }
+
     if !no_claude {
-        install_claude(
+        install_skills(
             &root,
             &manifest,
+            true,
             &target.unwrap_or_else(|| home.join(".claude/skills")),
             dry_run,
             out,

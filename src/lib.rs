@@ -1,8 +1,8 @@
-mod claude;
 pub mod cli;
 mod describe;
 pub mod generation;
 mod git;
+mod install;
 mod lock;
 pub mod manifest;
 mod plugin;

@@ -132,7 +132,7 @@ fn prepare_sync(manifest: &Manifest, clones: &[PathBuf]) -> Result<PreparedSync>
         ("tree.rs", include_str!("tree.rs")),
         ("git.rs", include_str!("git.rs")),
         ("lock.rs", include_str!("lock.rs")),
-        ("claude.rs", include_str!("claude.rs")),
+        ("install.rs", include_str!("install.rs")),
         ("describe.rs", include_str!("describe.rs")),
         ("lock.json.j2", include_str!("../templates/lock.json.j2")),
         ("router.md.j2", include_str!("../templates/router.md.j2")),
