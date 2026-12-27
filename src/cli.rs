@@ -28,11 +28,7 @@ enum Commands {
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]
-        no_claude: bool,
-        #[arg(long)]
-        no_omp: bool,
-        #[arg(long)]
-        omp_target: Option<PathBuf>,
+        copy_to: Option<String>,
         /// Shell command that writes router descriptions: it reads a prompt on standard
         /// input and prints one sentence. Overrides `defaults.describe_command` in
         /// deps.local.yaml.
@@ -40,16 +36,14 @@ enum Commands {
         describe_command: Option<String>,
         #[arg(long)]
         root: Option<PathBuf>,
-        #[arg(long)]
-        claude_target: Option<PathBuf>,
     },
-    InstallClaude {
+    Install {
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]
         root: Option<PathBuf>,
         #[arg(long)]
-        claude_target: Option<PathBuf>,
+        copy_to: Option<String>,
     },
 }
 
@@ -67,62 +61,38 @@ pub fn run(args: Vec<OsString>, out: &mut dyn Write) -> Result<()> {
         return package_plugin(&root, &load_manifest(&root)?, out);
     }
 
-    let omp = match &cli.command {
-        Commands::Sync {
-            no_omp: false,
-            omp_target,
-            ..
-        } => Some(
-            omp_target
-                .clone()
-                .unwrap_or_else(|| home.join(".omp/agent/skills")),
-        ),
-        _ => None,
-    };
-
-    let (root, target, dry_run, run_sync, no_claude, describe_command) = match cli.command {
+    let (root, dry_run, copy_to, describe) = match cli.command {
         Commands::PackagePlugin { .. } => unreachable!("handled above"),
         Commands::Sync {
+            root,
             dry_run,
-            no_claude,
+            copy_to,
             describe_command,
+        } => (root, dry_run, copy_to, Some(describe_command)),
+        Commands::Install {
             root,
-            claude_target,
-            ..
-        } => (
-            root,
-            claude_target,
             dry_run,
-            true,
-            no_claude,
-            describe_command,
-        ),
-        Commands::InstallClaude {
-            dry_run,
-            root,
-            claude_target,
-        } => (root, claude_target, dry_run, false, false, None),
+            copy_to,
+        } => (root, dry_run, copy_to, None),
     };
+
     let root = discover_root(root.as_deref(), &home)?;
     let manifest = load_manifest(&root)?;
-    if run_sync {
-        let describe_command = describe_command.or_else(|| manifest.describe_command.clone());
-        sync(&root, &manifest, dry_run, describe_command.as_deref(), out)?;
+    let targets = if let Some(list) = copy_to {
+        let names: Vec<_> = list.split(',').filter(|_| !list.is_empty()).collect();
+        crate::manifest::destinations(&serde_yaml_ng::to_value(names)?, "--copy-to")?
+    } else {
+        manifest.copy_to.clone()
+    };
+
+    if let Some(command) = describe {
+        let command = command.as_ref().or(manifest.describe_command.as_ref());
+        sync(&root, &manifest, dry_run, command.map(String::as_str), out)?;
     }
 
-    if let Some(target) = omp {
-        install_skills(&root, &manifest, false, &target, dry_run, out)?;
-    }
-
-    if !no_claude {
-        install_skills(
-            &root,
-            &manifest,
-            true,
-            &target.unwrap_or_else(|| home.join(".claude/skills")),
-            dry_run,
-            out,
-        )?;
+    for destination in targets {
+        let target = home.join(crate::manifest::destination_path(&destination)?);
+        install_skills(&root, &manifest, &destination, &target, dry_run, out)?;
     }
 
     Ok(())

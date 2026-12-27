@@ -232,7 +232,7 @@ fn prepare_dependency(
             })
             .collect(),
     });
-    // Claude installation hides these folders when the dependency sets `claude: false`.
+    // Installation uses these folders to apply per-dependency exclusions.
     let installed: Vec<String> = match router {
         Some(router) => vec![router.name.clone()],
         None => mappings

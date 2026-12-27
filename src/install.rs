@@ -24,7 +24,7 @@ struct InstallPlan {
 pub(crate) fn install_skills(
     root: &Path,
     manifest: &Manifest,
-    for_claude: bool,
+    destination: &str,
     target: &Path,
     dry_run: bool,
     out: &mut dyn Write,
@@ -36,10 +36,13 @@ pub(crate) fn install_skills(
         .dependencies
         .into_iter()
         .filter(|resolved| {
-            manifest
-                .dependencies
-                .iter()
-                .any(|dependency| for_claude && dependency.id == resolved.id && !dependency.claude)
+            manifest.dependencies.iter().any(|dependency| {
+                dependency.id == resolved.id
+                    && dependency
+                        .exclude_from
+                        .iter()
+                        .any(|name| name == destination)
+            })
         })
         .flat_map(|resolved| resolved.destinations)
         .collect();

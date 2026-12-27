@@ -72,7 +72,7 @@ fn load_modes_defaults_and_authored_roots() -> Result<()> {
 
     let manifest = load_manifest(root.path()).unwrap();
     assert_eq!(manifest.durable_roots, ["a-authored", "z-authored"]);
-    assert!(manifest.dependencies[0].claude);
+    assert!(manifest.dependencies[0].exclude_from.is_empty());
     assert!(manifest.dependencies[0].reference.is_empty());
     assert!(manifest.dependencies[0].sparse.is_empty());
     let roots = &manifest.dependencies[1].selection.roots;
@@ -312,7 +312,7 @@ fn discovery_validation_and_router_normalization() -> Result<()> {
     dep["claude"] = json!(false);
     let root = fixture(&json!([dep]), None)?;
     let manifest = load_manifest(root.path()).unwrap();
-    assert!(!manifest.dependencies[0].claude);
+    assert!(!manifest.dependencies[0].exclude_from.is_empty());
 
     Ok(())
 }
@@ -501,7 +501,7 @@ fn yaml_legacy_booleans_preserve_quotes_tags_aliases_and_unicode_positions() -> 
             );
         } else {
             assert_eq!(
-                manifest.unwrap().dependencies[0].claude,
+                manifest.unwrap().dependencies[0].exclude_from.is_empty(),
                 token.eq_ignore_ascii_case("yes") || token.eq_ignore_ascii_case("on"),
                 "{token}"
             );
@@ -526,7 +526,7 @@ fn yaml_legacy_booleans_preserve_quotes_tags_aliases_and_unicode_positions() -> 
             .unwrap()
             .dependencies
             .iter()
-            .all(|dep| !dep.claude)
+            .all(|dep| !dep.exclude_from.is_empty())
     );
 
     Ok(())

@@ -1,4 +1,5 @@
 version: 1
+copy_to: [claude, omp]
 dependencies:
   - id: anneal-skills
     url: https://github.com/google/anneal.git
