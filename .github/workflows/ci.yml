@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           env -u GH_TOKEN -u GITHUB_TOKEN -u GIT_ASKPASS \
-            GIT_TERMINAL_PROMPT=0 ./target/debug/skillctl sync --no-claude
+            GIT_TERMINAL_PROMPT=0 ./target/debug/skillctl sync --copy-to ''
           test -z "$(git status --short --untracked-files=all)"
   windows-verification:
     name: Package tests and launcher verification (Windows)

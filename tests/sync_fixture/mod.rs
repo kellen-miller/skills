@@ -26,7 +26,7 @@ impl Fixture {
         let root = temporary.path().join("skills");
         let source = temporary.path().join("source");
         let cache = temporary.path().join("cache");
-        let target = temporary.path().join("claude");
+        let target = cache.join(".claude/skills");
         fs::create_dir_all(&root)?;
         write(
             source.join("skills/alpha/SKILL.md"),
@@ -39,7 +39,7 @@ impl Fixture {
             cache,
             target,
             dependency: json!({
-                "id": "example", "url": SOURCE_URL, "ref": "HEAD", "claude": true,
+                "id": "example", "url": SOURCE_URL, "ref": "HEAD",
                 "selection": {"mode": "explicit", "include": [
                     {"source": "skills/alpha", "destination": "alpha"}
                 ]}
@@ -57,7 +57,9 @@ impl Fixture {
     pub(crate) fn manifest(&self) -> Result<()> {
         write(
             self.root.join("deps.yaml"),
-            serde_json::to_string(&json!({"version": 1, "dependencies": [&self.dependency]}))?,
+            serde_json::to_string(
+                &json!({"version": 1, "copy_to": ["omp"], "dependencies": [&self.dependency]}),
+            )?,
         )
     }
 
@@ -96,11 +98,7 @@ impl Fixture {
             )
             .env("GIT_CONFIG_VALUE_0", SOURCE_URL)
             .env("GIT_TERMINAL_PROMPT", "0");
-        if command == "sync" {
-            process.arg("--no-claude");
-        } else {
-            process.arg("--claude-target").arg(&self.target);
-        }
+        process.env("HOME", &self.cache);
 
         Ok(process.output()?)
     }
@@ -112,7 +110,7 @@ impl Fixture {
     }
 
     pub(crate) fn claude(&self, flags: &[&str]) -> Result<String> {
-        let output = self.run("install-claude", flags)?;
+        let output = self.run("install", &[flags, &["--copy-to", "claude"]].concat())?;
         success(&output);
         Ok(String::from_utf8(output.stdout)?)
     }

@@ -10,6 +10,7 @@ mod overlay;
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    pub copy_to: Vec<String>,
     pub dependencies: Vec<Dependency>,
     pub durable_roots: Vec<String>,
     /// This machine's command for describing routers, from `deps.local.yaml`.
@@ -27,7 +28,7 @@ pub struct Dependency {
     pub reference: String,
     pub sparse: Vec<String>,
     pub selection: Selection,
-    pub claude: bool,
+    pub exclude_from: Vec<String>,
     pub router: Option<Router>,
 }
 
@@ -85,7 +86,7 @@ const DEFAULT_ROUTER_AFTER: u32 = 5;
 pub fn load_manifest(root: &Path) -> Result<Manifest> {
     let base = read_manifest_mapping(
         &root.join("deps.yaml"),
-        &["version", "defaults", "dependencies"],
+        &["version", "copy_to", "defaults", "dependencies"],
         &["version", "dependencies"],
     )?;
     ensure!(version_one(&base["version"]), "deps.yaml version must be 1");
@@ -96,7 +97,7 @@ pub fn load_manifest(root: &Path) -> Result<Manifest> {
     {
         let overlay = read_manifest_mapping(
             &overlay_path,
-            &["version", "defaults", "add", "extend", "remove"],
+            &["version", "copy_to", "defaults", "add", "extend", "remove"],
             &["version"],
         )?;
         ensure!(
@@ -145,6 +146,14 @@ pub fn load_manifest(root: &Path) -> Result<Manifest> {
         describe_command,
         ..Manifest::default()
     };
+    if let Some(raw) = overlay
+        .as_ref()
+        .and_then(|local| local.get("copy_to"))
+        .or_else(|| base.get("copy_to"))
+    {
+        manifest.copy_to = destinations(raw, "copy_to")?;
+    }
+
     let mut base_ids = HashSet::new();
     for (index, raw) in raw.iter().enumerate() {
         let dependency = normalize_dependency(
@@ -307,6 +316,23 @@ fn safe_repo_path(raw: &Value, context: &str, allow_dot: bool) -> Result<String>
     Ok(value.to_owned())
 }
 
+pub(crate) fn destination_path(name: &str) -> Result<&'static str> {
+    match name {
+        "claude" => Ok(".claude/skills"),
+        "omp" => Ok(".omp/agent/skills"),
+        _ => bail!("unknown destination {name}"),
+    }
+}
+
+pub(crate) fn destinations(raw: &Value, context: &str) -> Result<Vec<String>> {
+    let names = unique_manifest_strings(raw, context, false)?;
+    for name in &names {
+        destination_path(name).context(context.to_owned())?;
+    }
+
+    Ok(names)
+}
+
 fn unique_manifest_strings(raw: &Value, context: &str, paths: bool) -> Result<Vec<String>> {
     let values = raw
         .as_sequence()
@@ -398,6 +424,7 @@ fn normalize_dependency(
             "ref",
             "sparse",
             "selection",
+            "exclude_from",
             "claude",
             "router",
             "router_after",
@@ -406,7 +433,6 @@ fn normalize_dependency(
     )?;
     let mut dependency = Dependency {
         id: normalized_name(&item["id"], &format!("{context}.id"))?,
-        claude: true,
         ..Dependency::default()
     };
     match (item.get("url"), item.get("path")) {
@@ -475,10 +501,21 @@ fn normalize_dependency(
         );
     }
 
+    if let Some(raw) = item.get("exclude_from") {
+        dependency.exclude_from = destinations(raw, &format!("{context}.exclude_from"))?;
+    }
+
     if let Some(claude) = item.get("claude") {
-        dependency.claude = claude
+        ensure!(
+            item.get("exclude_from").is_none(),
+            "{context}: use exclude_from alone"
+        );
+        if !claude
             .as_bool()
-            .with_context(|| format!("{context}.claude must be a boolean"))?;
+            .with_context(|| format!("{context}.claude must be a boolean"))?
+        {
+            dependency.exclude_from.push("claude".to_owned());
+        }
     }
 
     ensure!(

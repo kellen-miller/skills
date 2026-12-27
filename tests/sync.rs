@@ -24,6 +24,8 @@ fn unchanged(before: &Metadata, path: impl AsRef<Path>) -> Result<()> {
 fn warm_sync_preserves_files_and_locked_inode() -> Result<()> {
     let f = Fixture::new()?;
     f.sync()?;
+    assert!(f.cache.join(".omp/agent/skills/alpha/SKILL.md").is_file());
+    absent(&f.target)?;
     let installed = fs::metadata(f.installed()).unwrap();
     let lock = fs::metadata(f.lock_path()).unwrap();
     let output = f.sync()?;
@@ -480,7 +482,7 @@ fn local_path_dependency_syncs_in_place_and_tracks_edits() -> Result<()> {
     write(
         f.root.join("deps.local.yaml"),
         serde_json::to_string(&json!({"version": 1, "add": [{
-            "id": "local", "path": local, "claude": true,
+            "id": "local", "path": local,
             "selection": {"mode": "explicit", "include": [{"source": "rex", "destination": "rex"}]}
         }]}))?,
     )?;
@@ -559,7 +561,7 @@ fn claude_refuses_to_overwrite_unowned_skill() -> Result<()> {
     f.sync()?;
     let path = f.target.join("alpha/SKILL.md");
     write(&path, "Mine")?;
-    let output = f.run("install-claude", &[])?;
+    let output = f.run("install", &["--copy-to", "claude"])?;
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("not managed by skillctl"));
     assert_eq!(fs::read_to_string(path).unwrap(), "Mine");
@@ -578,7 +580,7 @@ fn claude_dry_run_preserves_files_and_hidden_dependency_removes_owned_skill() ->
     let installed = f.target.join("alpha/SKILL.md");
     let before = fs::metadata(&installed).unwrap();
     let ownership = fs::read(f.target.join(".skillctl-owned")).unwrap();
-    f.dependency["claude"] = json!(false);
+    f.dependency["exclude_from"] = json!(["claude"]);
     f.manifest()?;
     assert!(f.claude(&["--dry-run"])?.contains("REMOVE alpha"));
     unchanged(&before, &installed)?;

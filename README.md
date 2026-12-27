@@ -67,8 +67,8 @@ Managed skills, as selected in `deps.yaml`:
 
 ```sh
 skillctl sync --dry-run    # show what a sync would add, update, or remove
-skillctl sync              # update _managed/, then install into Claude Code
-skillctl install-claude    # only copy skills into ~/.claude/skills
+skillctl sync              # update _managed/, then install into Claude Code and omp
+skillctl install           # copy existing skills to configured destinations
 skillctl package-plugin    # bundle the authored skills as a plugin in dist/
 ```
 
@@ -189,12 +189,10 @@ when a collection changes. If the command fails, the sync keeps the previous
 description and prints a `WARN`. With no command, the description is the list
 of skill names and the sync prints a `NOTE`.
 
-### Keeping a dependency out of Claude Code
+### Excluding a dependency from a destination
 
-Set `claude: false` on an entry to sync its skills without copying them into
-`~/.claude/skills`. This suits skills that a project already ships in its own
-`.claude/skills`. It works with any selection: the sync records which folders
-each dependency installed, and `install-claude` skips those.
+Set `exclude_from: [omp]` on a dependency to skip its skills when installing
+into omp. The next install removes previously owned copies there.
 
 ## Local-only changes
 
@@ -230,15 +228,16 @@ on the machine with no Git repository behind them. The path must be absolute or
 start with `~/`. It cannot set `ref` or `sparse`, and `deps.yaml` cannot use it.
 Edits to the selected folders are picked up on the next sync.
 
-## Claude Code
+## Skill destinations
 
-Claude Code reads `~/.claude/skills` and only looks one folder deep, so it
-cannot see `_managed/`. `skillctl` copies each authored and managed skill there
-as its own folder.
+`deps.yaml` sets `copy_to: [claude, omp]`. Each skill gets its own folder
+under `~/.claude/skills` or `~/.omp/agent/skills` for one-level discovery.
+Set `copy_to` in `deps.local.yaml` to replace the list locally. An empty
+list skips copying. Omitted destinations keep their existing files.
 
-- Run `skillctl install-claude` after editing an authored skill.
-- Pass `--claude-target PATH` to install somewhere else, or `sync --no-claude`
-  to skip the copy.
+- `skillctl sync --copy-to omp` overrides the list for one run.
+- `skillctl install --copy-to claude,omp` copies existing skills without syncing.
+- `skillctl sync --copy-to ''` updates only `_managed/`.
 - `skillctl` records what it installed in `.skillctl-owned` and only replaces
   or removes those folders. If a folder it did not install has the same name
   as a skill, it stops without changing anything.
