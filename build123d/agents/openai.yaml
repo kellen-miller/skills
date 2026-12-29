@@ -1,0 +1,3 @@
+interface:
+  display_name: "build123d"
+  short_description: "Build parametric CAD in Python and check STEP exports"

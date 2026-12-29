@@ -1,0 +1,3 @@
+interface:
+  display_name: "FreeCAD"
+  short_description: "Model parts, inspect links, and verify FreeCAD assemblies"
