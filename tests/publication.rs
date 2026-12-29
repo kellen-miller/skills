@@ -1,7 +1,9 @@
 use anyhow::Result;
 use regex::Regex;
 use serde_yaml_ng::Value;
+use skillctl::manifest::safe_name;
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -46,27 +48,25 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
         "rust-toolchain.toml",
         "mise.toml",
     ];
-    let prefixes = [
-        ".github/workflows/",
-        "adversarial-review/",
-        "explain-implementation/",
-        "frontend-design/",
-        "grill-plan-build/",
-        "dispatch-tickets/",
-        "write-like-me/",
-        "src/",
-        "tests/",
-        "templates/",
-    ];
+    let prefixes = [".github/workflows/", "src/", "tests/", "templates/"];
     let paths = tracked_paths()?;
     assert!(!paths.is_empty());
-    for path in paths {
+    let skill_roots: HashSet<_> = paths
+        .iter()
+        .filter_map(|path| path.strip_suffix("/SKILL.md"))
+        .filter(|name| safe_name(name).is_ok())
+        .collect();
+    for path in &paths {
+        let in_skill = path
+            .split_once('/')
+            .is_some_and(|(dir, _)| skill_roots.contains(dir));
         assert!(
             allowed.contains(&path.as_str())
-                || prefixes.iter().any(|prefix| path.starts_with(prefix)),
+                || prefixes.iter().any(|prefix| path.starts_with(prefix))
+                || in_skill,
             "unexpected tracked path: {path}"
         );
-        for component in Path::new(&path).components() {
+        for component in Path::new(path).components() {
             let component = component.as_os_str();
             assert!(
                 ![
@@ -84,7 +84,7 @@ fn tracked_tree_contains_only_owned_rust_and_public_skill_content() -> Result<()
 
         assert!(
             !["py", "pyc", "pyo", "go"].contains(
-                &Path::new(&path)
+                &Path::new(path)
                     .extension()
                     .unwrap_or_default()
                     .to_string_lossy()
