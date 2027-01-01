@@ -331,7 +331,7 @@ cargo test --manifest-path dispatch-tickets/Cargo.toml --locked --all-targets
 CI also runs a duplication check. To run it locally:
 
 ```sh
-cargo install jscpd --version 5.4.3 --locked
+cargo install jscpd --version 5.5.0 --locked
 cpd --config .jscpd.json --no-tips --no-colors
 ```
 
